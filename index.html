@@ -210,6 +210,445 @@ tbody tr:last-child td{border-bottom:0}
  .quick-action strong{font-size:10px}
  .cart-row{grid-template-columns:1fr 40px 65px 29px}
 }
+
+
+/* =========================================
+   PREMIUM MODERN THEME
+   The Mom's Kitchen POS
+========================================= */
+
+:root {
+  --dark: #0D1220;
+  --dark2: #171F32;
+  --yellow: #FECD50;
+  --bg: #101827;
+  --white: #1B2639;
+  --text: #F2F4F8;
+  --muted: #A0AABD;
+  --border: #303B50;
+  --green: #35C98A;
+  --red: #F07171;
+  --purple: #A99AFF;
+  --shadow: 0 8px 28px rgba(0,0,0,.20);
+}
+
+/* Main layout */
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.sidebar {
+  background: #0B1120;
+  border-right: 1px solid #283348;
+}
+
+.brand-icon {
+  background: var(--yellow);
+  color: #111827;
+  box-shadow: 0 5px 18px #FECD5030;
+}
+
+.nav-item {
+  color: #AAB4C5;
+}
+
+.nav-item:hover {
+  background: #202B40;
+  color: #fff;
+}
+
+.nav-item.active {
+  background: var(--yellow);
+  color: #111827;
+}
+
+/* Top navigation */
+.topbar {
+  background: #151F31;
+  border-bottom: 1px solid var(--border);
+}
+
+.page-title {
+  color: #F8FAFC;
+}
+
+.page-subtitle,
+.section-desc,
+.muted,
+.stat-note,
+.panel-head span {
+  color: var(--muted);
+}
+
+.menu-btn {
+  color: var(--yellow);
+}
+
+.date-chip {
+  background: #26334A;
+  color: #E2E8F0;
+}
+
+.profile {
+  background: var(--yellow);
+  color: #111827;
+}
+
+/* Main content */
+.content {
+  background: var(--bg);
+}
+
+.welcome {
+  background: linear-gradient(115deg, #17243B, #273652);
+  border: 1px solid #34445F;
+  box-shadow: var(--shadow);
+}
+
+.welcome p {
+  color: #BCC7D8;
+}
+
+.welcome-mark {
+  color: var(--yellow);
+}
+
+/* Cards and panels */
+.card,
+.modal,
+.summary-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.section-title,
+.section-head,
+.panel-head h3,
+.summary-card h3,
+.product-card h3,
+.modal-head h3 {
+  color: #F5F7FB;
+}
+
+.stat-card:hover,
+.report-card:hover {
+  border-color: var(--yellow);
+  background: #202D43;
+}
+
+.stat-label {
+  color: #AAB4C5;
+}
+
+.stat-value {
+  color: #FFFFFF;
+}
+
+.icon-yellow {
+  background: #493C1D;
+  color: var(--yellow);
+}
+
+.icon-green {
+  background: #183D35;
+  color: #55D9A0;
+}
+
+.icon-red {
+  background: #452A34;
+  color: #FF8585;
+}
+
+.icon-purple {
+  background: #302B50;
+  color: #B9A9FF;
+}
+
+/* Buttons */
+.btn-primary {
+  background: var(--yellow);
+  color: #111827;
+}
+
+.btn-primary:hover {
+  background: #FFD96D;
+}
+
+.btn-dark {
+  background: #26344B;
+  color: #FFFFFF;
+}
+
+.btn-light {
+  background: #2A354A;
+  color: #E6EBF3;
+  border: 1px solid #3B4961;
+}
+
+.btn-danger {
+  background: #482B35;
+  color: #FF9292;
+}
+
+/* Forms */
+.field label {
+  color: #C7D0DE;
+}
+
+.field input,
+.field select,
+.toolbar select,
+.search-box input,
+.date-tools input,
+.date-tools select {
+  background: #111C2D;
+  color: #F2F4F8;
+  border: 1px solid #39465D;
+}
+
+.field input::placeholder,
+.search-box input::placeholder {
+  color: #77849A;
+}
+
+.field input:focus,
+.field select:focus,
+.search-box input:focus {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 3px #FECD5020;
+  outline: none;
+}
+
+input[type="date"] {
+  color-scheme: dark;
+}
+
+/* Section dividers */
+.divider-title {
+  color: var(--yellow);
+  border-bottom-color: var(--border);
+}
+
+/* Quick actions */
+.quick-action {
+  background: #202D43;
+  border-color: #35445C;
+  color: #F5F7FB;
+}
+
+.quick-action:hover {
+  background: #293951;
+  border-color: var(--yellow);
+}
+
+.quick-action i {
+  color: var(--yellow);
+}
+
+.quick-action small {
+  color: #AAB4C5;
+}
+
+/* Tables */
+th {
+  background: #26334A;
+  color: #C2CCDA;
+}
+
+td {
+  color: #E2E8F0;
+  border-bottom-color: #303B50;
+}
+
+tbody tr:hover {
+  background: #243149;
+}
+
+.order-id {
+  color: var(--yellow);
+}
+
+.customer-name {
+  color: #F5F7FB;
+}
+
+.paid {
+  background: #174536;
+  color: #65E0A9;
+}
+
+.unpaid {
+  background: #493521;
+  color: #FFC477;
+}
+
+/* Billing cart */
+.cart-row {
+  border-bottom-color: var(--border);
+  color: #F2F4F8;
+}
+
+.cart-meta {
+  color: var(--muted);
+}
+
+.remove-btn {
+  background: #482B35;
+  color: #FF9292;
+}
+
+/* Bill summary */
+.summary-line {
+  color: #B5C0D0;
+}
+
+.summary-total {
+  border-top-color: #526078;
+}
+
+.summary-total span {
+  color: var(--yellow);
+}
+
+.summary-total strong {
+  color: #FFFFFF;
+}
+
+/* Product suggestions */
+.suggestion-list,
+.customer-suggestions {
+  background: #1B2639;
+  border-color: #46536B;
+}
+
+.suggestion-option,
+.customer-option {
+  color: #F2F4F8;
+  border-bottom-color: #354158;
+}
+
+.suggestion-option:hover,
+.suggestion-option.active,
+.customer-option:hover,
+.customer-option.active {
+  background: #3C3829;
+}
+
+.suggestion-option small,
+.customer-option small {
+  color: #AAB4C5;
+}
+
+/* Products */
+.product-card .category {
+  color: var(--yellow);
+}
+
+.product-card strong {
+  color: #FFFFFF;
+}
+
+/* Reports */
+.report-card p,
+.report-note {
+  color: #AAB4C5;
+}
+
+.report-card strong {
+  color: #FFFFFF;
+}
+
+/* Modal */
+.modal-close {
+  background: #2C374B;
+  color: #FFFFFF;
+}
+
+/* Date navigation */
+.date-nav button {
+  background: #26344B;
+  color: #FFFFFF;
+  border-color: #43516A;
+}
+
+.date-nav button:hover {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+/* Action links */
+.action-link {
+  color: var(--yellow);
+}
+
+.action-link:hover {
+  color: #FFE18A;
+}
+
+/* Payment and WhatsApp */
+.payment-btn {
+  background: #302D50;
+  color: #C3B8FF;
+}
+
+.wa-btn {
+  background: #174536;
+  color: #65E0A9;
+}
+
+/* Empty states */
+.empty {
+  color: #A0AABD;
+}
+
+.empty i {
+  color: #59677E;
+}
+
+/* Footer */
+.footer {
+  color: #77849A;
+}
+
+/* Toast */
+.toast {
+  background: #26344B;
+  border: 1px solid #46536B;
+  color: #FFFFFF;
+}
+
+/* Modal backdrop */
+.modal-backdrop {
+  background: rgba(3, 8, 18, .82);
+}
+
+/* Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #46536B #111C2D;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #111C2D;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #46536B;
+  border-radius: 10px;
+}
+
+/* Mobile sidebar overlay */
+.overlay {
+  background: rgba(3, 8, 18, .78);
+}
+
 </style>
 </head>
 
