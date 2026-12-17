@@ -166,6 +166,7 @@ tbody tr:last-child td{border-bottom:0}
 .modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
 .sync-label{font-size:9px;color:var(--muted)}
 .date-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.date-tools input,.date-tools select{height:39px;border:1px solid var(--border);border-radius:9px;padding:0 10px;background:#fff;font-size:11px;color:var(--text)}.date-nav{display:flex;gap:6px;align-items:center}.date-nav button{height:38px;width:38px;border:1px solid var(--border);border-radius:9px;background:#fff;color:var(--text)}.suggestion-option.active{background:#fff2c7;outline:2px solid #FECD50;outline-offset:-2px}.order-actions{display:flex;align-items:center;gap:6px}
+.customer-search-wrap{position:relative}.customer-suggestions{position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);z-index:25;max-height:220px;overflow:auto;display:none}.customer-suggestions.show{display:block}.customer-option{padding:10px 12px;border-bottom:1px solid #f1eff4;cursor:pointer;font-size:11px}.customer-option:hover,.customer-option.active{background:#fff7dc}.customer-option strong{display:block}.customer-option small{color:var(--muted)}.customer-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}.customer-tools .small{line-height:1.5}
 @media(max-width:1100px){
  .stats-grid{grid-template-columns:repeat(2,1fr)}
  .product-grid{grid-template-columns:repeat(2,1fr)}
@@ -287,9 +288,10 @@ tbody tr:last-child td{border-bottom:0}
   <div class="card form-card">
    <div class="divider-title" style="margin-top:0">CUSTOMER DETAILS</div>
    <div class="form-grid">
-    <div class="field"><label>Customer Name *</label><input id="customerName" placeholder="Enter customer name"></div>
-    <div class="field"><label>Mobile Number *</label><input id="customerPhone" type="tel" maxlength="10" placeholder="10-digit mobile number"></div>
+    <div class="field customer-search-wrap"><label>Customer Name *</label><input id="customerName" placeholder="Type name or mobile number..." autocomplete="off"><div class="customer-suggestions" id="customerSuggestions"></div></div>
+    <div class="field"><label>Mobile Number *</label><input id="customerPhone" type="tel" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel"></div>
    </div>
+   <div class="customer-tools"><span class="small muted" id="customerSaveHint">Save customer details for faster repeat billing.</span><button type="button" class="action-link" id="saveCustomerBtn"><i class="fa-solid fa-user-plus"></i> Save Customer</button></div>
    <div class="divider-title">ADD PRODUCTS</div>
    <div class="product-add-row">
     <div class="field suggestion-wrap">
@@ -391,9 +393,9 @@ tbody tr:last-child td{border-bottom:0}
 const API_URL="https://script.google.com/macros/s/AKfycbyiIRFl-V6xYE9MQjE6rVQtQN3JiINAFMu4GDyW1MdBXqH40OZ5UvUP7RuhOpUF-UhuxQ/exec";
 const AUTO_REFRESH_MS=30000;
 
-let products=[],orders=[],cart=[],dashboardData={};
+let products=[],orders=[],cart=[],customers=[],dashboardData={};
 let selectedProduct=null,isSaving=false,isUpdatingPayment=false,isAddingProduct=false;
-let activeSuggestionIndex=-1,editingOrderId=null,dashboardSelectedDate="",reportStart="",reportEnd="";
+let activeSuggestionIndex=-1,customerSuggestionIndex=-1,editingOrderId=null,dashboardSelectedDate="",reportStart="",reportEnd="";
 let autoRefreshHandle=null,lastSyncTime=null;
 
 const $=id=>document.getElementById(id);
@@ -435,7 +437,10 @@ function jsonp(params,timeoutMs=30000){
    cleanup();
    if(!data){reject(new Error("Empty server response."));return;}
    if(data.ok===false||data.success===false||data.status==="error"){
-    reject(new Error(data.message||data.error||"Server rejected the request."));return;
+    const message=data.message||data.error||"Server rejected the request.";
+    if(/invalid.*action|missing action/i.test(message))reject(new Error("Apps Script deployment is outdated: action not found. Deploy the latest Code.gs as a new version, keeping the existing Web App URL."));
+    else reject(new Error(message));
+    return;
    }
    resolve(data);
   };
@@ -445,7 +450,9 @@ function jsonp(params,timeoutMs=30000){
  });
 }
 async function api(action,extra={}){
- return unwrap(await jsonp({action,...extra}));
+ const response=unwrap(await jsonp({action,...extra}));
+ if(response&&response.message&&/invalid.*action|missing action/i.test(response.message))throw new Error("Apps Script deployment does not contain the latest action: "+action+". Deploy Code.gs as a new version and keep the same Web App URL.");
+ return response;
 }
 
 /* NAVIGATION */
@@ -527,8 +534,10 @@ async function loadData(showMessage=false,quiet=false){
  try{
   if(!quiet)document.body.classList.add("loading");
   const data=await api("getInitialData");
+  if(data.apiVersion!=="2026-12-16-customer-directory-1")throw new Error("Backend version mismatch. Please deploy the updated Code.gs as a NEW version before using this POS.");
   products=(data.products||data.master||data.items||[]).map(normalizeProduct).filter(p=>p.item);
   orders=(data.orders||[]).map(normalizeOrder);
+  customers=(data.customers||[]).map(normalizeCustomer);
   dashboardData=data.dashboard||{};
   renderProductSuggestions();renderDashboard();renderOrders();renderProducts();renderReports();
   lastSyncTime=new Date();
@@ -630,6 +639,56 @@ $("productSearchInput").addEventListener("keydown",event=>{
  else if(event.key==="Escape")$("suggestionList").classList.remove("show");
 });
 
+/* CUSTOMER DIRECTORY: SEARCH BY NAME OR MOBILE */
+function normalizeCustomer(c){
+ return {customerId:String(c.customerId||c.id||""),name:String(c.name||c.customerName||""),phone:String(c.phone||c.mobile||"").replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"")};
+}
+function customerSearch(rawQuery){
+ const q=String(rawQuery===undefined?$("customerName").value:rawQuery).trim().toLowerCase(),phoneQ=q.replace(/\D/g,"");
+ const box=$("customerSuggestions");customerSuggestionIndex=-1;
+ if(!q){box.innerHTML="";box.classList.remove("show");return;}
+ const matches=customers.filter(c=>c.name.toLowerCase().includes(q)|| (phoneQ&&c.phone.includes(phoneQ))).slice(0,10);
+ box.innerHTML=matches.map((c,i)=>`<div class="customer-option" data-customer-index="${i}"><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.phone)}</small></div>`).join("");
+ if(!matches.length){box.innerHTML='<div class="customer-option"><small>No saved customer found. Enter details and use Save Customer.</small></div>';}
+ box.classList.add("show");
+ window.customerSearchMatches=matches;
+}
+function selectCustomer(index){
+ const c=(window.customerSearchMatches||[])[index];if(!c)return;
+ $("customerName").value=c.name;$("customerPhone").value=c.phone;
+ $("customerSuggestions").classList.remove("show");$("customerSaveHint").textContent="Saved customer selected.";
+}
+$("customerName").addEventListener("input",()=>{ $("customerSaveHint").textContent="Search saved customers by name or mobile number.";customerSearch(); });
+$("customerName").addEventListener("focus",()=>{if($("customerName").value.trim())customerSearch();});
+$("customerPhone").addEventListener("input",()=>{const value=$("customerPhone").value.trim();if(value.length>=3)customerSearch(value);else if(!$("customerName").value.trim())$("customerSuggestions").classList.remove("show");});
+$("customerPhone").addEventListener("focus",()=>{if($("customerPhone").value.trim())customerSearch($("customerPhone").value);});
+$("customerSuggestions").addEventListener("click",e=>{const option=e.target.closest("[data-customer-index]");if(option)selectCustomer(Number(option.dataset.customerIndex));});
+document.addEventListener("click",e=>{if(!e.target.closest(".customer-search-wrap"))$("customerSuggestions").classList.remove("show");});
+$("customerName").addEventListener("keydown",e=>{
+ const options=[...$("customerSuggestions").querySelectorAll("[data-customer-index]")];
+ if(e.key==="ArrowDown"&&options.length){e.preventDefault();customerSuggestionIndex=(customerSuggestionIndex+1)%options.length;options.forEach((o,i)=>o.classList.toggle("active",i===customerSuggestionIndex));options[customerSuggestionIndex].scrollIntoView({block:"nearest"});}
+ else if(e.key==="ArrowUp"&&options.length){e.preventDefault();customerSuggestionIndex=customerSuggestionIndex<=0?options.length-1:customerSuggestionIndex-1;options.forEach((o,i)=>o.classList.toggle("active",i===customerSuggestionIndex));options[customerSuggestionIndex].scrollIntoView({block:"nearest"});}
+ else if(e.key==="Enter"&&options.length){e.preventDefault();selectCustomer(customerSuggestionIndex<0?0:customerSuggestionIndex);}
+ else if(e.key==="Escape")$("customerSuggestions").classList.remove("show");
+});
+async function saveCustomer(){
+ const name=$("customerName").value.trim(),phone=$("customerPhone").value.replace(/\D/g,"");
+ if(!name)return toast("Enter customer name first.");
+ if(!/^[6-9]\d{9}$/.test(phone))return toast("Enter a valid 10-digit mobile number.");
+ const btn=$("saveCustomerBtn");btn.disabled=true;btn.textContent="Saving...";
+ try{
+  const result=await api("saveCustomer",{payload:JSON.stringify({name,phone})});
+  if(result.ok===false||result.success===false)throw new Error(result.message||"Customer could not be saved.");
+  const saved=normalizeCustomer(result.customer||{name,phone,customerId:result.customerId});
+  const existing=customers.findIndex(c=>c.phone===saved.phone&&c.name.toLowerCase()===saved.name.toLowerCase());
+  if(existing>=0)customers[existing]=saved;else customers.unshift(saved);
+  $("customerSaveHint").textContent="Customer saved successfully.";
+  toast(result.message||"Customer saved successfully.");
+ }catch(error){console.error(error);toast(error.message||"Unable to save customer. Redeploy the latest Apps Script if the action is invalid.");}
+ finally{btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-user-plus"></i> Save Customer';}
+}
+$("saveCustomerBtn").addEventListener("click",saveCustomer);
+
 /* BILLING CART */
 function addToCart(){
  const typed=$("productSearchInput").value.trim().toLowerCase();
@@ -658,9 +717,12 @@ $("cartList").addEventListener("click",event=>{
  cart.splice(Number(btn.dataset.remove),1);renderCart();
 });
 function resetBill(){
+ editingOrderId=null;
+ const title=document.querySelector("#page-billing .section-title");if(title)title.textContent="Create New Bill";
+ $("saveOrderBtn").innerHTML='<i class="fa-solid fa-check"></i> Save Order';
  $("customerName").value="";$("customerPhone").value="";$("paymentStatus").value="Paid";
  $("productSearchInput").value="";$("productPrice").value="";$("productQty").value=1;
- cart=[];selectedProduct=null;$("suggestionList").classList.remove("show");renderCart();
+ cart=[];selectedProduct=null;$("suggestionList").classList.remove("show");$("customerSuggestions").classList.remove("show");$("customerSaveHint").textContent="Save customer details for faster repeat billing.";renderCart();
 }
 $("resetBillBtn").addEventListener("click",resetBill);
 
