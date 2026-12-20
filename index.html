@@ -677,7 +677,7 @@ tbody tr:hover {
 <header class="topbar">
  <div class="top-left">
   <button class="menu-btn" id="menuBtn"><i class="fa-solid fa-bars"></i></button>
-  <div><div class="page-title" id="topTitle">Dashboard</div><div class="page-subtitle">The Mom's Kitchen · POS System</div></div>
+  <div><div class="page-title" id="topTitle">Dashboard</div><div class="page-subtitle">The Mom's Kitchen _ POS System</div></div>
  </div>
  <div class="top-right">
   <div class="date-chip"><i class="fa-regular fa-calendar"></i> <span id="todayDate"></span></div>
@@ -810,6 +810,28 @@ tbody tr:hover {
   <i class="fa-solid fa-address-book"></i> Choose from Contacts
 </button>
 
+      <input
+        type="file"
+        id="customerImportFile"
+        accept=".csv,.xlsx,.xls"
+        hidden
+      >
+
+      <button
+        type="button"
+        class="btn btn-light"
+        id="importCustomerFileBtn"
+        style="margin-top:10px;width:100%;height:43px"
+      >
+        <i class="fa-solid fa-file-excel"></i> Import CSV / Excel File
+      </button>
+
+      <p class="small muted" style="margin-top:9px;line-height:1.6">
+        Select multiple contacts from your phone, or upload a CSV / Excel file.
+        Required columns: Name and Phone (or Mobile). Duplicate mobile numbers
+        are skipped automatically.
+      </p>
+
       <div class="divider-title">SAVE CUSTOMER</div>
 
       <p class="small muted">
@@ -853,90 +875,7 @@ tbody tr:hover {
   </div>
 </section>
 
-<section class="page" id="page-customers">
-  <div class="section-head">
-    <div>
-      <div class="section-title">Add New Customer</div>
-      <div class="section-desc">
-        Save your existing customers for faster billing in the future.
-      </div>
-    </div>
-    <button class="btn btn-light" id="customerPageReset">
-      <i class="fa-solid fa-rotate-left"></i> Reset
-    </button>
-  </div>
 
-  <div class="billing-layout">
-    <div class="card form-card">
-      <div class="divider-title" style="margin-top:0">
-        CUSTOMER INFORMATION
-      </div>
-
-      <div class="form-grid">
-        <div class="field full">
-          <label>Customer Name *</label>
-          <input
-            id="newCustomerName"
-            type="text"
-            placeholder="Enter customer full name"
-            autocomplete="name"
-          >
-        </div>
-
-        <div class="field full">
-          <label>Mobile Number *</label>
-          <input
-            id="newCustomerPhone"
-            type="tel"
-            maxlength="10"
-            placeholder="Enter 10-digit mobile number"
-            autocomplete="tel"
-          >
-        </div>
-      </div>
-
-      <div class="divider-title">SAVE CUSTOMER</div>
-
-      <p class="small muted">
-        Customer details will be saved in your Google Sheet and will become
-        available in the New Billing customer search.
-      </p>
-
-      <button
-        class="btn btn-primary"
-        id="createCustomerBtn"
-        style="margin-top:18px;width:100%;height:45px"
-      >
-        <i class="fa-solid fa-user-plus"></i> Save New Customer
-      </button>
-    </div>
-
-    <div class="card summary-card">
-      <h3><i class="fa-solid fa-users"></i> Customer Directory</h3>
-
-      <div class="summary-line">
-        <span>Total Saved Customers</span>
-        <strong id="customerTotalCount">0</strong>
-      </div>
-
-      <div class="summary-line">
-        <span>Storage</span>
-        <strong>Google Sheet</strong>
-      </div>
-
-      <div class="divider-title">IMPORTANT</div>
-
-      <p class="small muted">
-        Save your previous customers here once. During future billing,
-        simply search their name or mobile number to select them.
-      </p>
-
-      <button class="btn btn-light" id="goToBillingBtn">
-        <i class="fa-solid fa-cash-register"></i> Go to New Billing
-      </button>
-    </div>
-  </div>
-</section>
 
 <section class="page" id="page-orders">
  <div class="section-head">
@@ -1005,6 +944,8 @@ tbody tr:hover {
   <div class="modal-actions"><button class="btn btn-light" id="cancelProduct">Cancel</button><button class="btn btn-primary" id="saveProduct"><i class="fa-solid fa-check"></i> Save Product</button></div>
  </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
 <script>
 "use strict";
@@ -1154,7 +1095,7 @@ async function loadData(showMessage=false,quiet=false){
  try{
   if(!quiet)document.body.classList.add("loading");
   const data=await api("getInitialData");
-  if(data.apiVersion!=="2026-12-16-customer-directory-1")throw new Error("Backend version mismatch. Please deploy the updated Code.gs as a NEW version before using this POS.");
+  if(data.apiVersion!=="2026-12-17-customer-directory-2")throw new Error("Backend version mismatch. Please deploy the updated Code.gs as a NEW version before using this POS.");
   products=(data.products||data.master||data.items||[]).map(normalizeProduct).filter(p=>p.item);
   orders=(data.orders||[]).map(normalizeOrder);
   customers=(data.customers||[]).map(normalizeCustomer);
@@ -1314,82 +1255,202 @@ $("saveCustomerBtn").addEventListener("click",saveCustomer);
 
 /* CONTACT PICKER - NEW CUSTOMER */
 async function chooseNewCustomerFromContacts() {
-
   if (
     !window.isSecureContext ||
     !("contacts" in navigator) ||
     typeof navigator.contacts.select !== "function"
   ) {
-    toast(
-      "Contact Picker is not supported on this device/browser. Please enter details manually."
-    );
+    toast("Multi-select Contacts is not supported on this device/browser. Use CSV / Excel import instead.");
     return;
   }
 
-  try {
+  const btn = $("chooseNewCustomerContactBtn");
+  btn.disabled = true;
 
+  try {
     const selectedContacts = await navigator.contacts.select(
       ["name", "tel"],
-      { multiple: True }
+      { multiple: true }
     );
 
-    if (!selectedContacts || selectedContacts.length === 0) {
-      return;
-    }
+    if (!selectedContacts || selectedContacts.length === 0) return;
 
-const importedContacts = selectedContacts.map(contact => {
+    const importedContacts = selectedContacts.map(contact => {
+      const name = Array.isArray(contact.name)
+        ? (contact.name.find(value => String(value).trim()) || "")
+        : "";
 
-  const name = Array.isArray(contact.name)
-    ? (contact.name.find(value => String(value).trim()) || "")
-    : "";
+      const rawPhone = Array.isArray(contact.tel)
+        ? (contact.tel.find(value => String(value).trim()) || "")
+        : "";
 
-  const rawPhone = Array.isArray(contact.tel)
-    ? (contact.tel.find(value => String(value).trim()) || "")
-    : "";
+      return {
+        name: String(name).trim(),
+        phone: normalizeImportedPhone(rawPhone)
+      };
+    });
 
-  let phone = String(rawPhone).replace(/\D/g, "");
+    await bulkImportCustomers(importedContacts, "phone contacts");
+  } catch (error) {
+    if (error && error.name === "AbortError") return;
+    console.error("Contact Picker import error:", error);
+    toast(error.message || "Unable to import selected contacts.");
+  } finally {
+    btn.disabled = false;
+  }
+}
 
+function normalizeImportedPhone(value) {
+  let phone = String(value || "").replace(/\D/g, "");
   if (phone.startsWith("0091") && phone.length === 14) {
     phone = phone.slice(4);
   } else if (phone.startsWith("91") && phone.length === 12) {
     phone = phone.slice(2);
+  } else if (phone.startsWith("0") && phone.length === 11) {
+    phone = phone.slice(1);
   }
-
-  return {
-    name: String(name).trim(),
-    phone: phone
-  };
-
-}).filter(contact =>
-  contact.name &&
-  /^[6-9]\d{9}$/.test(contact.phone)
-);
-
-if (importedContacts.length === 0) {
-  toast("No valid contacts found.");
-  return;
+  return phone;
 }
 
-console.table(importedContacts);
+function findImportColumn(headers, candidates) {
+  for (const candidate of candidates) {
+    const index = headers.findIndex(header =>
+      String(header || "").trim().toLowerCase().replace(/[\s_-]+/g, "") === candidate
+    );
+    if (index >= 0) return index;
+  }
+  return -1;
+}
 
-toast(
-  importedContacts.length + " valid contacts selected. Bulk saving is the next step."
-);
+async function importCustomersFromFile(file) {
+  if (!file) return;
 
-  } catch (error) {
+  if (typeof XLSX === "undefined") {
+    throw new Error("Excel/CSV reader did not load. Refresh the page and try again.");
+  }
 
-    if (error && error.name === "AbortError") {
+  const extension = file.name.split(".").pop().toLowerCase();
+  if (!["csv", "xlsx", "xls"].includes(extension)) {
+    throw new Error("Please select a CSV, XLSX or XLS file.");
+  }
+
+  const data = await file.arrayBuffer();
+  const workbook = XLSX.read(data, { type: "array" });
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) throw new Error("The selected file has no worksheet.");
+
+  const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheetName], {
+    header: 1,
+    raw: false,
+    defval: ""
+  });
+
+  if (!rows.length) throw new Error("The selected file is empty.");
+
+  const headers = rows[0].map(value => String(value || "").trim());
+  let nameIndex = findImportColumn(headers, ["name", "customername", "fullname", "contactname"]);
+  let phoneIndex = findImportColumn(headers, ["phone", "mobile", "mobilenumber", "phonenumber", "tel", "telephone"]);
+
+  let startRow = 1;
+  if (nameIndex < 0 || phoneIndex < 0) {
+    // Also support simple two-column files without a header row: Name, Phone.
+    if (rows[0].length >= 2) {
+      nameIndex = 0;
+      phoneIndex = 1;
+      startRow = 0;
+    } else {
+      throw new Error("Could not identify Name and Phone columns. Use headers such as Name and Phone/Mobile.");
+    }
+  }
+
+  const contacts = rows.slice(startRow).map(row => ({
+    name: String(row[nameIndex] || "").trim(),
+    phone: normalizeImportedPhone(row[phoneIndex])
+  }));
+
+  if (!contacts.length) throw new Error("No customer rows found in the file.");
+  await bulkImportCustomers(contacts, file.name);
+}
+
+async function bulkImportCustomers(rawContacts, sourceLabel) {
+  const valid = [];
+  let invalidLocal = 0;
+  let duplicateLocal = 0;
+  const localPhones = new Set();
+
+  rawContacts.forEach(contact => {
+    const name = String(contact.name || "").trim();
+    const phone = normalizeImportedPhone(contact.phone);
+
+    if (!name || !/^[6-9]\d{9}$/.test(phone)) {
+      invalidLocal++;
       return;
     }
 
-    console.error("New Customer Contact Picker Error:", error);
+    if (localPhones.has(phone)) {
+      duplicateLocal++;
+      return;
+    }
+    localPhones.add(phone);
+    valid.push({ name, phone });
+  });
+
+  if (!valid.length) {
+    toast("No valid customer records found. Check names and 10-digit mobile numbers.");
+    return;
+  }
+
+  const pickerBtn = $("chooseNewCustomerContactBtn");
+  const fileBtn = $("importCustomerFileBtn");
+  pickerBtn.disabled = true;
+  fileBtn.disabled = true;
+
+  let imported = 0;
+  let duplicates = duplicateLocal;
+  let invalid = invalidLocal;
+  let completedBatches = 0;
+
+  try {
+    // Keep JSONP URLs comfortably below common browser/server URL limits.
+    const batchSize = 12;
+    for (let i = 0; i < valid.length; i += batchSize) {
+      const batch = valid.slice(i, i + batchSize);
+      const result = await api("bulkSaveCustomers", {
+        payload: JSON.stringify({ customers: batch })
+      });
+
+      if (result.ok === false || result.success === false || result.status === "error") {
+        throw new Error(result.message || "Bulk customer import failed.");
+      }
+
+      imported += Number(result.importedCount || 0);
+      duplicates += Number(result.duplicateCount || 0);
+      invalid += Number(result.invalidCount || 0);
+      completedBatches++;
+    }
+
+    await loadData(false, true);
 
     toast(
-      "Unable to read this contact. Please enter details manually."
+      sourceLabel + " import complete: " + imported +
+      " saved, " + duplicates + " duplicate(s) skipped, " +
+      invalid + " invalid row(s) skipped."
     );
+  } catch (error) {
+    console.error("Bulk customer import error:", error);
+    const remaining = Math.ceil(valid.length / 12) - completedBatches;
+    toast(
+      "Import stopped after " + completedBatches +
+      " batch(es). " + imported + " saved so far. " +
+      (remaining > 0 ? remaining + " batch(es) remain. " : "") +
+      (error.message || "Please sync and check the Customer sheet before retrying.")
+    );
+    await loadData(false, true);
+  } finally {
+    pickerBtn.disabled = false;
+    fileBtn.disabled = false;
   }
 }
-
 async function createNewCustomer() {
   const name = $("newCustomerName").value.trim();
   const phone = $("newCustomerPhone").value.replace(/\D/g, "");
@@ -1474,6 +1535,30 @@ $("chooseNewCustomerContactBtn").addEventListener(
   "click",
   chooseNewCustomerFromContacts
 );
+
+$("importCustomerFileBtn").addEventListener("click", () => {
+  $("customerImportFile").click();
+});
+
+$("customerImportFile").addEventListener("change", async event => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  const button = $("importCustomerFileBtn");
+  button.disabled = true;
+  button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Reading file...';
+
+  try {
+    await importCustomersFromFile(file);
+  } catch (error) {
+    console.error("Customer file import error:", error);
+    toast(error.message || "Could not read the selected file.");
+  } finally {
+    event.target.value = "";
+    button.disabled = false;
+    button.innerHTML = '<i class="fa-solid fa-file-excel"></i> Import CSV / Excel File';
+  }
+});
 
 $("customerPageReset").addEventListener("click", () => {
   $("newCustomerName").value = "";
