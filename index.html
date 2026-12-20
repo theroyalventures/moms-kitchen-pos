@@ -1,1569 +1,1494 @@
-/************************************************************
- * THE MOM'S KITCHEN - SMART POS BACKEND
- * Frontend: GitHub Pages (index.html)
- * Database: Google Sheets
- * Timezone: Asia/Kolkata
- *
- * Sheets:
- * orders: A:K (L and M are preserved)
- * Master: A:C
- * Customers: A:D
- ************************************************************/
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#171521">
+<title>The Mom's Kitchen | Smart POS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
 
-const CONFIG = {
-  SPREADSHEET_ID: "1lBSxpy57PkoINxMvPYmLyZjGlkCzRaAHkfocB4UxRtc",
-  ORDERS_SHEET: "orders",
-  MASTER_SHEET: "Master",
-  CUSTOMERS_SHEET: "Customers",
-  TIMEZONE: "Asia/Kolkata",
-  ORDER_PREFIX: "MOMS",
-  ORDER_ID_DIGITS: 3,
-  CUSTOMER_PREFIX: "CUST",
-  CUSTOMER_ID_DIGITS: 5,
-  MAX_ORDERS: 10000,
-  API_VERSION: "2026-12-17-customer-directory-2"
-};
-
-const CUSTOMER_HEADERS = [
-  "Customer ID",
-  "Name",
-  "Phone",
-  "Created At"
-];
-
-/* =========================================================
-   SPREADSHEET HELPERS
-========================================================= */
-
-function getSpreadsheet_() {
-  return SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+<style>
+:root{
+ --dark:#171521;--dark2:#211e2d;--yellow:#FECD50;
+ --bg:#f5f5f8;--white:#fff;--text:#242132;--muted:#888494;
+ --border:#eae8ef;--green:#159b69;--red:#df5353;
+ --purple:#7665bd;--shadow:0 6px 25px rgba(28,22,45,.06)
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,Arial,sans-serif;background:var(--bg);color:var(--text)}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.app{display:flex;min-height:100vh}
+.sidebar{width:250px;background:var(--dark);color:#fff;position:fixed;inset:0 auto 0 0;z-index:50;display:flex;flex-direction:column;padding:24px 16px;transition:.25s}
+.brand{display:flex;align-items:center;gap:12px;padding:4px 8px 30px}
+.brand-icon{width:45px;height:45px;border-radius:14px;background:var(--yellow);color:var(--dark);display:grid;place-items:center;font-size:21px}
+.brand-name{font-size:13px;font-weight:800;letter-spacing:.3px}
+.brand-sub{font-size:10px;color:#aaa5b5;margin-top:4px}
+.nav-label{font-size:10px;color:#817c8d;font-weight:800;letter-spacing:1.4px;padding:13px 12px 10px}
+.nav-item{display:flex;align-items:center;gap:13px;padding:13px 14px;margin:3px 0;border-radius:11px;color:#bcb8c8;font-size:12px;font-weight:600;cursor:pointer;transition:.2s}
+.nav-item i{width:18px;text-align:center}
+.nav-item:hover{background:#292536;color:white}
+.nav-item.active{background:var(--yellow);color:var(--dark);font-weight:800}
+.sidebar-bottom{margin-top:auto;padding:16px 10px;border-top:1px solid #34303e}
+.shop-status{display:flex;align-items:center;gap:9px;font-size:11px;color:#c7c3d0}
+.status-dot{width:8px;height:8px;border-radius:50%;background:#35cf8c}
+.main{margin-left:250px;width:calc(100% - 250px);min-width:0}
+.topbar{height:76px;background:white;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 32px;position:sticky;top:0;z-index:30}
+.top-left{display:flex;align-items:center;gap:14px}
+.menu-btn{display:none;border:0;background:none;font-size:20px;color:var(--dark)}
+.page-title{font-size:18px;font-weight:800}
+.page-subtitle{font-size:11px;color:var(--muted);margin-top:4px}
+.top-right{display:flex;align-items:center;gap:14px}
+.date-chip{background:#f6f5f8;padding:10px 13px;border-radius:9px;font-size:11px;color:#615c6d}
+.profile{width:38px;height:38px;border-radius:12px;background:var(--yellow);display:grid;place-items:center;color:var(--dark);font-weight:800;font-size:11px}
+.content{padding:28px 32px 45px;max-width:1600px;margin:auto}
+.page{display:none}
+.page.active{display:block;animation:appear .2s ease}
+@keyframes appear{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:none}}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px}
+.section-title{font-size:16px;font-weight:800}
+.section-desc{font-size:11px;color:var(--muted);margin-top:5px}
+.btn{border:0;border-radius:10px;padding:11px 16px;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:.2s}
+.btn-primary{background:var(--yellow);color:var(--dark)}
+.btn-primary:hover{background:#f3bd35;transform:translateY(-1px)}
+.btn-dark{background:var(--dark);color:white}
+.btn-light{background:#f1eff5;color:#514b5d}
+.btn-danger{background:#fff0f0;color:var(--red)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.card{background:white;border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow)}
+.muted{color:var(--muted)}
+.small{font-size:10px}
+.field{display:flex;flex-direction:column;gap:7px}
+.field label{font-size:10px;font-weight:800;color:#5e596a}
+.field input,.field select{width:100%;height:43px;border:1px solid var(--border);border-radius:10px;padding:0 12px;background:#fff;color:var(--text);outline:none;font-size:12px}
+.field input:focus,.field select:focus{border-color:#c4a039;box-shadow:0 0 0 3px #fef5d9}
+.empty{padding:35px 15px;text-align:center;color:var(--muted);font-size:12px}
+.empty i{font-size:28px;margin-bottom:12px;display:block;color:#c9c5d1}
+.welcome{background:linear-gradient(115deg,#171521,#302a40);color:white;border-radius:18px;padding:27px 29px;display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:22px;position:relative;overflow:hidden}
+.welcome:after{content:"";position:absolute;width:190px;height:190px;border:1px solid #ffffff18;border-radius:50%;right:75px;top:-90px;box-shadow:0 0 0 25px #ffffff08,0 0 0 50px #ffffff05}
+.welcome h2{font-size:20px;font-weight:800}
+.welcome p{font-size:11px;color:#bcb7c9;margin-top:8px}
+.welcome-mark{font-size:43px;color:var(--yellow);z-index:1}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:23px}
+.stat-card{padding:19px 20px;cursor:pointer;transition:.2s}
+.stat-card:hover{transform:translateY(-3px);border-color:#e6c75f}
+.stat-top{display:flex;justify-content:space-between;align-items:center}
+.stat-icon{width:37px;height:37px;border-radius:12px;display:grid;place-items:center;font-size:15px}
+.stat-label{font-size:10px;color:var(--muted);font-weight:800}
+.stat-value{font-size:23px;font-weight:800;margin-top:14px}
+.stat-note{font-size:10px;color:var(--muted);margin-top:6px}
+.icon-yellow{background:#fff5d9;color:#b88600}
+.icon-green{background:#e4f7ef;color:var(--green)}
+.icon-red{background:#fff0f0;color:var(--red)}
+.icon-purple{background:#f0edff;color:var(--purple)}
+.panel{padding:20px;margin-bottom:18px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.panel-head h3{font-size:13px;font-weight:800}
+.panel-head span{font-size:10px;color:var(--muted)}
+.quick-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.quick-action{border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;align-items:center;gap:12px;text-align:left;background:white;min-width:0}
+.quick-action:hover{border-color:#e4c04e;background:#fffdf6}
+.quick-action i{font-size:19px;color:#a17b12}
+.quick-action strong{display:block;font-size:11px}
+.quick-action small{display:block;font-size:10px;color:var(--muted);margin-top:4px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th{text-align:left;padding:12px 13px;background:#faf9fb;color:#888393;font-size:9px;font-weight:800}
+td{padding:14px 13px;border-bottom:1px solid #f0eef3;font-size:10px}
+tbody tr:last-child td{border-bottom:0}
+.order-id{font-weight:800;color:#514879}
+.customer-name{font-weight:700}
+.pill{display:inline-block;padding:5px 9px;border-radius:30px;font-size:9px;font-weight:800}
+.paid{background:#e6f8ef;color:#148557}
+.unpaid{background:#fff0e4;color:#c27420}
+.action-link{border:0;background:none;color:#7665bd;font-size:10px;font-weight:800}
+.billing-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.8fr);gap:18px;align-items:start}
+.form-card{padding:22px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.form-grid .full{grid-column:1/-1}
+.divider-title{font-size:11px;font-weight:800;margin:21px 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.product-add-row{display:grid;grid-template-columns:1.5fr .65fr .8fr auto;gap:9px;align-items:end}
+.product-add-row .field input{height:41px}
+.suggestion-wrap{position:relative}
+.suggestion-list{position:absolute;top:100%;left:0;right:0;background:white;border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);z-index:20;max-height:230px;overflow:auto;display:none}
+.suggestion-list.show{display:block}
+.suggestion-option{padding:11px 12px;font-size:11px;cursor:pointer;border-bottom:1px solid #f1eff4}
+.suggestion-option:hover{background:#fff7dc}
+.suggestion-option strong{display:block}
+.suggestion-option small{color:var(--muted)}
+.cart-list{margin-top:15px}
+.cart-row{display:grid;grid-template-columns:1fr 55px 80px 30px;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid #f0eef3;font-size:11px}
+.cart-name{font-weight:700}
+.cart-meta{font-size:10px;color:var(--muted);margin-top:4px}
+.remove-btn{border:0;background:#fff0f0;color:var(--red);width:29px;height:29px;border-radius:7px}
+.summary-card{padding:21px;position:sticky;top:95px}
+.summary-card h3{font-size:14px;font-weight:800;margin-bottom:18px}
+.summary-line{display:flex;justify-content:space-between;margin:13px 0;font-size:11px;color:#777283}
+.summary-total{border-top:1px dashed #dcd8e2;padding-top:16px;margin-top:16px;display:flex;justify-content:space-between;align-items:center}
+.summary-total span{font-size:11px;font-weight:800}
+.summary-total strong{font-size:24px;font-weight:800}
+.summary-card .field{margin-top:17px}
+.summary-card .btn{width:100%;margin-top:15px;height:45px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:17px}
+.search-box{position:relative;flex:1;min-width:190px}
+.search-box i{position:absolute;left:12px;top:13px;color:#aaa;font-size:12px}
+.search-box input{height:40px;width:100%;padding:0 12px 0 34px;border:1px solid var(--border);border-radius:10px;outline:none;font-size:11px}
+.toolbar select{height:40px;border:1px solid var(--border);border-radius:10px;padding:0 12px;background:white;font-size:11px;color:#514b5d}
+.product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.product-card{padding:18px;position:relative}
+.product-card .category{font-size:9px;color:#9b7a1b;font-weight:800;text-transform:uppercase;letter-spacing:.6px}
+.product-card h3{font-size:13px;margin:10px 0}
+.product-card strong{font-size:18px}
+.report-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.report-card{padding:20px;cursor:pointer;transition:.2s}
+.report-card:hover{border-color:#e4c04e;transform:translateY(-2px)}
+.report-card p{font-size:11px;color:var(--muted)}
+.report-card strong{font-size:24px;display:block;margin-top:12px}
+.report-note{font-size:10px;color:var(--muted);margin-top:8px}
+.wa-btn{border:0;background:#e6f8ef;color:#128653;border-radius:9px;min-width:37px;height:34px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:15px}
+.wa-btn span{font-size:9px;font-weight:800}
+.payment-btn{border:0;background:#f1efff;color:#6654ad;border-radius:8px;padding:8px 10px;font-size:9px;font-weight:800}
+.toast{position:fixed;right:22px;bottom:22px;z-index:100;background:var(--dark);color:white;padding:14px 18px;border-radius:11px;font-size:11px;box-shadow:0 8px 25px #0002;display:none;max-width:350px}
+.toast.show{display:block}
+.overlay{position:fixed;inset:0;background:#100e19a8;z-index:40;display:none}
+.overlay.show{display:block}
+.footer{text-align:center;color:#aaa5b4;font-size:10px;padding:28px 0 5px}
+.loading{opacity:.7;pointer-events:none}
+.modal-backdrop{position:fixed;inset:0;background:#100e19a8;z-index:90;display:none;align-items:center;justify-content:center;padding:15px}
+.modal-backdrop.show{display:flex}
+.modal{background:#fff;border-radius:17px;width:100%;max-width:440px;padding:23px;box-shadow:0 15px 50px #0003}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.modal-head h3{font-size:15px}
+.modal-close{border:0;background:#f2f0f5;border-radius:8px;width:30px;height:30px}
+.modal-fields{display:grid;gap:13px}
+.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
+.sync-label{font-size:9px;color:var(--muted)}
+.date-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.date-tools input,.date-tools select{height:39px;border:1px solid var(--border);border-radius:9px;padding:0 10px;background:#fff;font-size:11px;color:var(--text)}.date-nav{display:flex;gap:6px;align-items:center}.date-nav button{height:38px;width:38px;border:1px solid var(--border);border-radius:9px;background:#fff;color:var(--text)}.suggestion-option.active{background:#fff2c7;outline:2px solid #FECD50;outline-offset:-2px}.order-actions{display:flex;align-items:center;gap:6px}
+.customer-search-wrap{position:relative}.customer-suggestions{position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);z-index:25;max-height:220px;overflow:auto;display:none}.customer-suggestions.show{display:block}.customer-option{padding:10px 12px;border-bottom:1px solid #f1eff4;cursor:pointer;font-size:11px}.customer-option:hover,.customer-option.active{background:#fff7dc}.customer-option strong{display:block}.customer-option small{color:var(--muted)}.customer-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}.customer-tools .small{line-height:1.5}
+@media(max-width:1100px){
+ .stats-grid{grid-template-columns:repeat(2,1fr)}
+ .product-grid{grid-template-columns:repeat(2,1fr)}
+ .quick-actions{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:800px){
+ .sidebar{transform:translateX(-100%)}
+ .sidebar.open{transform:translateX(0)}
+ .main{margin-left:0;width:100%}
+ .menu-btn{display:block}
+ .topbar{height:66px;padding:0 17px}
+ .content{padding:20px 16px 35px}
+ .billing-layout{grid-template-columns:1fr}
+ .summary-card{position:static}
+ .overlay.show{display:block}
+}
+@media(max-width:520px){
+ .topbar{padding:0 13px}
+ .date-chip{display:none}
+ .page-title{font-size:15px}
+ .content{padding:17px 12px 30px}
+ .welcome{padding:21px 18px}
+ .welcome h2{font-size:16px}
+ .welcome-mark{font-size:30px}
+ .stats-grid{gap:10px}
+ .stat-card{padding:14px}
+ .stat-value{font-size:19px}
+ .stat-icon{width:32px;height:32px}
+ .form-card{padding:16px}
+ .form-grid{grid-template-columns:1fr}
+ .form-grid .full{grid-column:auto}
+ .product-add-row{grid-template-columns:1fr 1fr}
+ .product-add-row .field:first-child{grid-column:1/-1}
+ .product-add-row button{height:41px}
+ .product-grid{grid-template-columns:1fr 1fr;gap:9px}
+ .product-card{padding:13px}
+ .report-grid{grid-template-columns:1fr}
+ .quick-actions{grid-template-columns:1fr 1fr;gap:9px}
+ .quick-action{padding:12px 9px;gap:8px}
+ .quick-action i{font-size:16px}
+ .quick-action strong{font-size:10px}
+ .cart-row{grid-template-columns:1fr 40px 65px 29px}
 }
 
-function getOrderSheet_() {
-  const sheet = getSpreadsheet_().getSheetByName(CONFIG.ORDERS_SHEET);
-  if (!sheet) throw new Error('Sheet tab "orders" was not found.');
-  return sheet;
+/* =========================================
+   PREMIUM MODERN THEME
+   The Mom's Kitchen POS
+========================================= */
+
+:root {
+  --dark: #0D1220;
+  --dark2: #171F32;
+  --yellow: #FECD50;
+  --bg: #101827;
+  --white: #1B2639;
+  --text: #F2F4F8;
+  --muted: #A0AABD;
+  --border: #303B50;
+  --green: #35C98A;
+  --red: #F07171;
+  --purple: #A99AFF;
+  --shadow: 0 8px 28px rgba(0,0,0,.20);
 }
 
-function getMasterSheet_() {
-  const sheet = getSpreadsheet_().getSheetByName(CONFIG.MASTER_SHEET);
-  if (!sheet) throw new Error('Sheet tab "Master" was not found.');
-  return sheet;
+/* Main layout */
+body {
+  background: var(--bg);
+  color: var(--text);
 }
 
-/**
- * Gets or creates the Customers sheet.
- * Repairs blank headers without overwriting existing customer data.
- */
-function getCustomersSheet_() {
-  const ss = getSpreadsheet_();
-  let sheet = ss.getSheetByName(CONFIG.CUSTOMERS_SHEET);
+.sidebar {
+  background: #0B1120;
+  border-right: 1px solid #283348;
+}
 
-  if (!sheet) {
-    sheet = ss.insertSheet(CONFIG.CUSTOMERS_SHEET);
+.brand-icon {
+  background: var(--yellow);
+  color: #111827;
+  box-shadow: 0 5px 18px #FECD5030;
+}
+
+.nav-item {
+  color: #AAB4C5;
+}
+
+.nav-item:hover {
+  background: #202B40;
+  color: #fff;
+}
+
+.nav-item.active {
+  background: var(--yellow);
+  color: #111827;
+}
+
+/* Top navigation */
+.topbar {
+  background: #151F31;
+  border-bottom: 1px solid var(--border);
+}
+
+.page-title {
+  color: #F8FAFC;
+}
+
+.page-subtitle,
+.section-desc,
+.muted,
+.stat-note,
+.panel-head span {
+  color: var(--muted);
+}
+
+.menu-btn {
+  color: var(--yellow);
+}
+
+.date-chip {
+  background: #26334A;
+  color: #E2E8F0;
+}
+
+.profile {
+  background: var(--yellow);
+  color: #111827;
+}
+
+/* Main content */
+.content {
+  background: var(--bg);
+}
+
+.welcome {
+  background: linear-gradient(115deg, #17243B, #273652);
+  border: 1px solid #34445F;
+  box-shadow: var(--shadow);
+}
+
+.welcome p {
+  color: #BCC7D8;
+}
+
+.welcome-mark {
+  color: var(--yellow);
+}
+
+/* Cards and panels */
+.card,
+.modal,
+.summary-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.section-title,
+.section-head,
+.panel-head h3,
+.summary-card h3,
+.product-card h3,
+.modal-head h3 {
+  color: #F5F7FB;
+}
+
+.stat-card:hover,
+.report-card:hover {
+  border-color: var(--yellow);
+  background: #202D43;
+}
+
+.stat-label {
+  color: #AAB4C5;
+}
+
+.stat-value {
+  color: #FFFFFF;
+}
+
+.icon-yellow {
+  background: #493C1D;
+  color: var(--yellow);
+}
+
+.icon-green {
+  background: #183D35;
+  color: #55D9A0;
+}
+
+.icon-red {
+  background: #452A34;
+  color: #FF8585;
+}
+
+.icon-purple {
+  background: #302B50;
+  color: #B9A9FF;
+}
+
+/* Buttons */
+.btn-primary {
+  background: var(--yellow);
+  color: #111827;
+}
+
+.btn-primary:hover {
+  background: #FFD96D;
+}
+
+.btn-dark {
+  background: #26344B;
+  color: #FFFFFF;
+}
+
+.btn-light {
+  background: #2A354A;
+  color: #E6EBF3;
+  border: 1px solid #3B4961;
+}
+
+.btn-danger {
+  background: #482B35;
+  color: #FF9292;
+}
+
+/* Forms */
+.field label {
+  color: #C7D0DE;
+}
+
+.field input,
+.field select,
+.toolbar select,
+.search-box input,
+.date-tools input,
+.date-tools select {
+  background: #111C2D;
+  color: #F2F4F8;
+  border: 1px solid #39465D;
+}
+
+.field input::placeholder,
+.search-box input::placeholder {
+  color: #77849A;
+}
+
+.field input:focus,
+.field select:focus,
+.search-box input:focus {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 3px #FECD5020;
+  outline: none;
+}
+
+input[type="date"] {
+  color-scheme: dark;
+}
+
+/* Section dividers */
+.divider-title {
+  color: var(--yellow);
+  border-bottom-color: var(--border);
+}
+
+/* Quick actions */
+.quick-action {
+  background: #202D43;
+  border-color: #35445C;
+  color: #F5F7FB;
+}
+
+.quick-action:hover {
+  background: #293951;
+  border-color: var(--yellow);
+}
+
+.quick-action i {
+  color: var(--yellow);
+}
+
+.quick-action small {
+  color: #AAB4C5;
+}
+
+/* Tables */
+th {
+  background: #26334A;
+  color: #C2CCDA;
+}
+
+td {
+  color: #E2E8F0;
+  border-bottom-color: #303B50;
+}
+
+tbody tr:hover {
+  background: #243149;
+}
+
+.order-id {
+  color: var(--yellow);
+}
+
+.customer-name {
+  color: #F5F7FB;
+}
+
+.paid {
+  background: #174536;
+  color: #65E0A9;
+}
+
+.unpaid {
+  background: #493521;
+  color: #FFC477;
+}
+
+/* Billing cart */
+.cart-row {
+  border-bottom-color: var(--border);
+  color: #F2F4F8;
+}
+
+.cart-meta {
+  color: var(--muted);
+}
+
+.remove-btn {
+  background: #482B35;
+  color: #FF9292;
+}
+
+/* Bill summary */
+.summary-line {
+  color: #B5C0D0;
+}
+
+.summary-total {
+  border-top-color: #526078;
+}
+
+.summary-total span {
+  color: var(--yellow);
+}
+
+.summary-total strong {
+  color: #FFFFFF;
+}
+
+/* Product suggestions */
+.suggestion-list,
+.customer-suggestions {
+  background: #1B2639;
+  border-color: #46536B;
+}
+
+.suggestion-option,
+.customer-option {
+  color: #F2F4F8;
+  border-bottom-color: #354158;
+}
+
+.suggestion-option:hover,
+.suggestion-option.active,
+.customer-option:hover,
+.customer-option.active {
+  background: #3C3829;
+}
+
+.suggestion-option small,
+.customer-option small {
+  color: #AAB4C5;
+}
+
+/* Products */
+.product-card .category {
+  color: var(--yellow);
+}
+
+.product-card strong {
+  color: #FFFFFF;
+}
+
+/* Reports */
+.report-card p,
+.report-note {
+  color: #AAB4C5;
+}
+
+.report-card strong {
+  color: #FFFFFF;
+}
+
+/* Modal */
+.modal-close {
+  background: #2C374B;
+  color: #FFFFFF;
+}
+
+/* Date navigation */
+.date-nav button {
+  background: #26344B;
+  color: #FFFFFF;
+  border-color: #43516A;
+}
+
+.date-nav button:hover {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+/* Action links */
+.action-link {
+  color: var(--yellow);
+}
+
+.action-link:hover {
+  color: #FFE18A;
+}
+
+/* Payment and WhatsApp */
+.payment-btn {
+  background: #302D50;
+  color: #C3B8FF;
+}
+
+.wa-btn {
+  background: #174536;
+  color: #65E0A9;
+}
+
+/* Empty states */
+.empty {
+  color: #A0AABD;
+}
+
+.empty i {
+  color: #59677E;
+}
+
+/* Footer */
+.footer {
+  color: #77849A;
+}
+
+/* Toast */
+.toast {
+  background: #26344B;
+  border: 1px solid #46536B;
+  color: #FFFFFF;
+}
+
+/* Modal backdrop */
+.modal-backdrop {
+  background: rgba(3, 8, 18, .82);
+}
+
+/* Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #46536B #111C2D;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #111C2D;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #46536B;
+  border-radius: 10px;
+}
+
+/* Mobile sidebar overlay */
+.overlay {
+  background: rgba(3, 8, 18, .78);
+}
+
+</style>
+</head>
+
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+ <div class="brand">
+  <div class="brand-icon"><i class="fa-solid fa-utensils"></i></div>
+  <div><div class="brand-name">THE MOM'S KITCHEN</div><div class="brand-sub">SMART POS & MANAGEMENT</div></div>
+ </div>
+ <div class="nav-label">WORKSPACE</div>
+ <div class="nav-item active" data-page="dashboard"><i class="fa-solid fa-chart-pie"></i> Dashboard</div>
+ <div class="nav-item" data-page="billing"><i class="fa-solid fa-cash-register"></i> New Billing</div>
+ <div class="nav-item" data-page="customers"><i class="fa-solid fa-user-plus"></i> New Customer</div>
+ <div class="nav-item" data-page="orders"><i class="fa-solid fa-receipt"></i> Orders</div>
+ <div class="nav-label">MANAGEMENT</div>
+ <div class="nav-item" data-page="products"><i class="fa-solid fa-box-open"></i> Products</div>
+ <div class="nav-item" data-page="reports"><i class="fa-solid fa-chart-column"></i> Reports</div>
+ <div class="sidebar-bottom">
+  <div class="shop-status"><span class="status-dot"></span> <span id="connectionText">Connecting...</span></div>
+  <div class="brand-sub" style="padding:9px 0 0 17px">The Mom's Kitchen · 2026</div>
+ </div>
+</aside>
+
+<div class="overlay" id="overlay"></div>
+<main class="main">
+<header class="topbar">
+ <div class="top-left">
+  <button class="menu-btn" id="menuBtn"><i class="fa-solid fa-bars"></i></button>
+  <div><div class="page-title" id="topTitle">Dashboard</div><div class="page-subtitle">The Mom's Kitchen · POS System</div></div>
+ </div>
+ <div class="top-right">
+  <div class="date-chip"><i class="fa-regular fa-calendar"></i> <span id="todayDate"></span></div>
+  <div class="profile">TMK</div>
+ </div>
+</header>
+
+<div class="content">
+
+<section class="page active" id="page-dashboard">
+ <div class="welcome">
+  <div><h2>Have A Good day! Welcome back 👋</h2><p>Your kitchen's daily operations, sales and orders at a glance.</p></div>
+  <div class="welcome-mark"><i class="fa-solid fa-bowl-food"></i></div>
+ </div>
+ <div class="toolbar" style="justify-content:space-between;margin:0 0 16px">
+  <div><strong style="font-size:12px">Dashboard date</strong><div class="section-desc">Select any date to view that day's business.</div></div>
+  <div class="date-tools"><div class="date-nav"><button type="button" id="dashboardPrev" aria-label="Previous day"><i class="fa-solid fa-chevron-left"></i></button><input type="date" id="dashboardDate"><button type="button" id="dashboardNext" aria-label="Next day"><i class="fa-solid fa-chevron-right"></i></button></div><button class="btn btn-light" type="button" id="dashboardToday">Today</button></div>
+ </div>
+ <div class="stats-grid">
+  <div class="card stat-card"><div class="stat-top"><span class="stat-label">SELECTED DATE SALES</span><span class="stat-icon icon-yellow"><i class="fa-solid fa-indian-rupee-sign"></i></span></div><div class="stat-value" id="statSales">₹0</div><div class="stat-note">Total order value for selected date</div></div>
+  <div class="card stat-card" data-report-filter="today"><div class="stat-top"><span class="stat-label">SELECTED DATE ORDERS</span><span class="stat-icon icon-purple"><i class="fa-solid fa-bag-shopping"></i></span></div><div class="stat-value" id="statOrders">0</div><div class="stat-note">Number of orders for selected date</div></div>
+  <div class="card stat-card" data-report-filter="Paid"><div class="stat-top"><span class="stat-label">PAYMENT RECEIVED</span><span class="stat-icon icon-green"><i class="fa-solid fa-circle-check"></i></span></div><div class="stat-value" id="statPaid">₹0</div><div class="stat-note">Paid orders for selected date · Click to view</div></div>
+  <div class="card stat-card" data-report-filter="Un-Paid"><div class="stat-top"><span class="stat-label">PAYMENT DUE</span><span class="stat-icon icon-red"><i class="fa-solid fa-clock"></i></span></div><div class="stat-value" id="statDue">₹0</div><div class="stat-note">Un-Paid orders for selected date · Click to view</div></div>
+ </div>
+ <div class="card panel">
+  <div class="panel-head"><h3>Quick Actions</h3><span>Shortcuts</span></div>
+  <div class="quick-actions">
+   <button class="quick-action" data-go="billing"><i class="fa-solid fa-plus-circle"></i><span><strong>New Billing</strong><small>Create an order</small></span></button>
+   <button class="quick-action" data-go="customers"><i class="fa-solid fa-user-plus"></i><span><strong>New Customer</strong><small>Add previous customer</small></span></button>
+   <button class="quick-action" data-go="orders"><i class="fa-solid fa-list"></i><span><strong>All Orders</strong><small>View order history</small></span></button>
+   <button class="quick-action" data-go="products"><i class="fa-solid fa-box"></i><span><strong>Products</strong><small>Manage catalogue</small></span></button>
+   <button class="quick-action" data-go="reports"><i class="fa-solid fa-chart-line"></i><span><strong>Reports</strong><small>Sales overview</small></span></button>
+  </div>
+ </div>
+ <div class="card panel">
+  <div class="panel-head"><h3>Orders for Selected Date</h3><button class="action-link" data-go="orders">View all <i class="fa-solid fa-arrow-right"></i></button></div>
+  <div class="table-wrap"><table><thead><tr><th>ORDER ID</th><th>CUSTOMER</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody id="recentOrders"></tbody></table></div>
+  <div class="empty" id="recentEmpty" style="display:none"><i class="fa-solid fa-receipt"></i>No recent orders found</div>
+ </div>
+</section>
+
+<section class="page" id="page-billing">
+ <div class="section-head">
+  <div><div class="section-title">Create New Bill</div><div class="section-desc">Add customer details and products to the order.</div></div>
+  <button class="btn btn-light" id="resetBillBtn"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+ </div>
+ <div class="billing-layout">
+  <div class="card form-card">
+   <div class="divider-title" style="margin-top:0">CUSTOMER DETAILS</div>
+   <div class="form-grid">
+    <div class="field customer-search-wrap"><label>Customer Name *</label><input id="customerName" placeholder="Type name or mobile number..." autocomplete="off"><div class="customer-suggestions" id="customerSuggestions"></div></div>
+    <div class="field"><label>Mobile Number *</label><input id="customerPhone" type="tel" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel"></div>
+   </div>
+   <div class="customer-tools"><span class="small muted" id="customerSaveHint">Save customer details for faster repeat billing.</span><button type="button" class="action-link" id="saveCustomerBtn"><i class="fa-solid fa-user-plus"></i> Save Customer</button></div>
+   <div class="divider-title">ADD PRODUCTS</div>
+   <div class="product-add-row">
+    <div class="field suggestion-wrap">
+     <label>Search product</label>
+     <input id="productSearchInput" placeholder="Start typing item name..." autocomplete="off">
+     <div class="suggestion-list" id="suggestionList"></div>
+    </div>
+    <div class="field"><label>Quantity</label><input id="productQty" type="number" min="1" value="1"></div>
+    <div class="field"><label>Price (₹)</label><input id="productPrice" type="number" min="0" placeholder="0"></div>
+    <button class="btn btn-primary" id="addItemBtn"><i class="fa-solid fa-plus"></i> Add</button>
+   </div>
+   <button class="action-link" id="billingAddProduct" style="margin-top:12px"><i class="fa-solid fa-circle-plus"></i> Product not listed? Add to Master</button>
+   <div class="divider-title">ORDER ITEMS <span class="muted" id="cartCount">(0 lines)</span></div>
+   <div id="cartList" class="cart-list"><div class="empty"><i class="fa-solid fa-basket-shopping"></i>Your bill is empty. Add products to continue.</div></div>
+  </div>
+  <div class="card summary-card">
+   <h3><i class="fa-solid fa-file-invoice"></i> Bill Summary</h3>
+   <div class="summary-line"><span>Total Items</span><strong id="summaryQty">0</strong></div>
+   <div class="summary-line"><span>Subtotal</span><strong id="summarySubtotal">₹0</strong></div>
+   <div class="summary-total"><span>GRAND TOTAL</span><strong id="summaryTotal">₹0</strong></div>
+   <div class="field"><label>Payment Status *</label><select id="paymentStatus"><option value="Paid">Paid</option><option value="Un-Paid">Un-Paid</option></select></div>
+   <button class="btn btn-primary" id="saveOrderBtn"><i class="fa-solid fa-check"></i> Save Order</button>
+   <p class="small muted" style="text-align:center;margin-top:12px">Order will be saved to your Google Sheet.</p>
+  </div>
+ </div>
+</section>
+
+<section class="page" id="page-customers">
+  <div class="section-head">
+    <div>
+      <div class="section-title">Add New Customer</div>
+      <div class="section-desc">
+        Save your existing customers for faster billing in the future.
+      </div>
+    </div>
+    <button class="btn btn-light" id="customerPageReset">
+      <i class="fa-solid fa-rotate-left"></i> Reset
+    </button>
+  </div>
+
+  <div class="billing-layout">
+    <div class="card form-card">
+      <div class="divider-title" style="margin-top:0">
+        CUSTOMER INFORMATION
+      </div>
+
+      <div class="form-grid">
+        <div class="field full">
+          <label>Customer Name *</label>
+          <input
+            id="newCustomerName"
+            type="text"
+            placeholder="Enter customer full name"
+            autocomplete="name"
+          >
+        </div>
+
+        <div class="field full">
+          <label>Mobile Number *</label>
+          <input
+            id="newCustomerPhone"
+            type="tel"
+            maxlength="10"
+            placeholder="Enter 10-digit mobile number"
+            autocomplete="tel"
+          >
+        </div>
+      </div>
+
+      <button
+  type="button"
+  class="btn btn-light"
+  id="chooseNewCustomerContactBtn"
+  style="margin-top:14px;width:100%;height:43px"
+>
+  <i class="fa-solid fa-address-book"></i> Choose from Contacts
+</button>
+
+      <div class="divider-title">SAVE CUSTOMER</div>
+
+      <p class="small muted">
+        Customer details will be saved in your Google Sheet and will become
+        available in the New Billing customer search.
+      </p>
+
+      <button
+        class="btn btn-primary"
+        id="createCustomerBtn"
+        style="margin-top:18px;width:100%;height:45px"
+      >
+        <i class="fa-solid fa-user-plus"></i> Save New Customer
+      </button>
+    </div>
+
+    <div class="card summary-card">
+      <h3><i class="fa-solid fa-users"></i> Customer Directory</h3>
+
+      <div class="summary-line">
+        <span>Total Saved Customers</span>
+        <strong id="customerTotalCount">0</strong>
+      </div>
+
+      <div class="summary-line">
+        <span>Storage</span>
+        <strong>Google Sheet</strong>
+      </div>
+
+      <div class="divider-title">IMPORTANT</div>
+
+      <p class="small muted">
+        Save your previous customers here once. During future billing,
+        simply search their name or mobile number to select them.
+      </p>
+
+      <button class="btn btn-light" id="goToBillingBtn">
+        <i class="fa-solid fa-cash-register"></i> Go to New Billing
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="page-customers">
+  <div class="section-head">
+    <div>
+      <div class="section-title">Add New Customer</div>
+      <div class="section-desc">
+        Save your existing customers for faster billing in the future.
+      </div>
+    </div>
+    <button class="btn btn-light" id="customerPageReset">
+      <i class="fa-solid fa-rotate-left"></i> Reset
+    </button>
+  </div>
+
+  <div class="billing-layout">
+    <div class="card form-card">
+      <div class="divider-title" style="margin-top:0">
+        CUSTOMER INFORMATION
+      </div>
+
+      <div class="form-grid">
+        <div class="field full">
+          <label>Customer Name *</label>
+          <input
+            id="newCustomerName"
+            type="text"
+            placeholder="Enter customer full name"
+            autocomplete="name"
+          >
+        </div>
+
+        <div class="field full">
+          <label>Mobile Number *</label>
+          <input
+            id="newCustomerPhone"
+            type="tel"
+            maxlength="10"
+            placeholder="Enter 10-digit mobile number"
+            autocomplete="tel"
+          >
+        </div>
+      </div>
+
+      <div class="divider-title">SAVE CUSTOMER</div>
+
+      <p class="small muted">
+        Customer details will be saved in your Google Sheet and will become
+        available in the New Billing customer search.
+      </p>
+
+      <button
+        class="btn btn-primary"
+        id="createCustomerBtn"
+        style="margin-top:18px;width:100%;height:45px"
+      >
+        <i class="fa-solid fa-user-plus"></i> Save New Customer
+      </button>
+    </div>
+
+    <div class="card summary-card">
+      <h3><i class="fa-solid fa-users"></i> Customer Directory</h3>
+
+      <div class="summary-line">
+        <span>Total Saved Customers</span>
+        <strong id="customerTotalCount">0</strong>
+      </div>
+
+      <div class="summary-line">
+        <span>Storage</span>
+        <strong>Google Sheet</strong>
+      </div>
+
+      <div class="divider-title">IMPORTANT</div>
+
+      <p class="small muted">
+        Save your previous customers here once. During future billing,
+        simply search their name or mobile number to select them.
+      </p>
+
+      <button class="btn btn-light" id="goToBillingBtn">
+        <i class="fa-solid fa-cash-register"></i> Go to New Billing
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="page-orders">
+ <div class="section-head">
+  <div><div class="section-title">Order Management</div><div class="section-desc" id="orderPageDesc">View and manage customer orders.</div></div>
+  <button class="btn btn-primary" data-go="billing"><i class="fa-solid fa-plus"></i> New Order</button>
+ </div>
+ <div class="toolbar">
+  <div class="search-box"><i class="fa-solid fa-search"></i><input id="orderSearch" placeholder="Search order ID, customer or phone..."></div>
+  <select id="orderFilter"><option value="all">All Payments</option><option value="Paid">Paid</option><option value="Un-Paid">Un-Paid</option></select>
+  <button class="btn btn-light" id="ordersRefresh"><i class="fa-solid fa-rotate"></i> Sync</button>
+ </div>
+ <div class="card">
+  <div class="table-wrap"><table><thead><tr><th>ORDER ID</th><th>DATE</th><th>CUSTOMER</th><th>PHONE</th><th>ITEMS</th><th>TOTAL</th><th>PAYMENT</th><th>ACTION</th></tr></thead><tbody id="ordersTable"></tbody></table></div>
+  <div class="empty" id="ordersEmpty" style="display:none"><i class="fa-solid fa-folder-open"></i>No matching orders found.</div>
+ </div>
+</section>
+
+<section class="page" id="page-products">
+ <div class="section-head">
+  <div><div class="section-title">Product Catalogue</div><div class="section-desc">Manage products and prices in your Master sheet.</div></div>
+  <button class="btn btn-primary" id="addProductBtn"><i class="fa-solid fa-plus"></i> Add Product</button>
+ </div>
+ <div class="toolbar">
+  <div class="search-box"><i class="fa-solid fa-search"></i><input id="productSearch" placeholder="Search products..."></div>
+  <select id="categoryFilter"><option value="all">All Categories</option></select>
+  <span class="pill paid" id="productCount">0 PRODUCTS</span>
+ </div>
+ <div class="product-grid" id="productGrid"></div>
+ <div class="empty" id="productsEmpty" style="display:none"><i class="fa-solid fa-box-open"></i>No products found.</div>
+</section>
+
+<section class="page" id="page-reports">
+ <div class="section-head"><div><div class="section-title">Sales Reports</div><div class="section-desc">Click an order count to view its orders.</div></div><button class="btn btn-light" id="refreshBtn"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
+ <div class="toolbar" style="justify-content:space-between">
+  <div><strong style="font-size:12px">Report period</strong><div class="section-desc">Filter sales and payment totals by date.</div></div>
+  <div class="date-tools"><select id="reportPreset"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This Month</option><option value="all">All Dates</option><option value="custom">Custom Range</option></select><input type="date" id="reportStartDate" aria-label="Report start date"><span class="small muted">to</span><input type="date" id="reportEndDate" aria-label="Report end date"></div>
+ </div>
+ <div class="report-grid">
+  <div class="card report-card"><p>Total Sales</p><strong id="reportSales">₹0</strong><div class="report-note" id="reportPeriodNote">Selected period</div></div>
+  <div class="card report-card"><p>Paid Amount</p><strong id="reportPaid">₹0</strong><div class="report-note">Payments marked Paid</div></div>
+  <div class="card report-card"><p>Outstanding Amount</p><strong id="reportDue">₹0</strong><div class="report-note">Payments marked Un-Paid</div></div>
+ </div>
+ <div class="card panel" style="margin-top:18px">
+  <div class="panel-head"><h3>Payment Overview</h3><span>Click a count to filter Orders</span></div>
+  <div class="summary-line"><span>Paid Orders</span><button class="action-link" data-report-filter="Paid" id="reportPaidCount">0</button></div>
+  <div class="summary-line"><span>Un-Paid Orders</span><button class="action-link" data-report-filter="Un-Paid" id="reportDueCount">0</button></div>
+  <div class="summary-line"><span>Total Orders</span><button class="action-link" data-report-filter="all" id="reportOrderCount">0</button></div>
+ </div>
+</section>
+
+<div class="footer">© 2026 The Mom's Kitchen · POS & Shop Management</div>
+</div>
+</main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="productModal">
+ <div class="modal">
+  <div class="modal-head"><h3><i class="fa-solid fa-box-open"></i> Add New Product</h3><button class="modal-close" id="closeProductModal"><i class="fa-solid fa-xmark"></i></button></div>
+  <div class="modal-fields">
+   <div class="field"><label>Product Name *</label><input id="newProductName" placeholder="e.g. Aloo Paratha"></div>
+   <div class="field"><label>Category *</label><input id="newProductCategory" list="categoryOptions" placeholder="e.g. Breakfast"><datalist id="categoryOptions"></datalist></div>
+   <div class="field"><label>Price (₹) *</label><input id="newProductPrice" type="number" min="0" step="0.01" placeholder="Enter selling price"></div>
+  </div>
+  <div class="modal-actions"><button class="btn btn-light" id="cancelProduct">Cancel</button><button class="btn btn-primary" id="saveProduct"><i class="fa-solid fa-check"></i> Save Product</button></div>
+ </div>
+</div>
+
+<script>
+"use strict";
+
+const API_URL="https://script.google.com/macros/s/AKfycbwEMpdzk3cUbFWNJLqtE05uhuxFDziNvZaSssbrq-PXopvVbIgWuM1TfzN-LxRRCGarsQ/exec";
+const AUTO_REFRESH_MS=30000;
+
+let products=[],orders=[],cart=[],customers=[],dashboardData={};
+let selectedProduct=null,isSaving=false,isUpdatingPayment=false,isAddingProduct=false;
+let activeSuggestionIndex=-1,customerSuggestionIndex=-1,editingOrderId=null,dashboardSelectedDate="",reportStart="",reportEnd="";
+let autoRefreshHandle=null,lastSyncTime=null;
+
+const $=id=>document.getElementById(id);
+const money=value=>"₹"+Number(value||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+
+function toast(message){
+ const el=$("toast");el.textContent=message;el.classList.add("show");
+ clearTimeout(window.toastTimer);
+ window.toastTimer=setTimeout(()=>el.classList.remove("show"),4000);
+}
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function first(obj,keys,fallback=""){
+ for(const key of keys)if(obj&&obj[key]!==undefined&&obj[key]!==null)return obj[key];
+ return fallback;
+}
+function unwrap(response){
+ if(response?.data!==undefined)return response.data;
+ if(response?.result!==undefined)return response.result;
+ return response||{};
+}
+
+/* JSONP API CLIENT */
+function jsonp(params,timeoutMs=30000){
+ return new Promise((resolve,reject)=>{
+  const callbackName="momsCallback_"+Date.now()+"_"+Math.floor(Math.random()*1000000);
+  const script=document.createElement("script");
+  const query=new URLSearchParams({...params,callback:callbackName});
+  let completed=false;
+  const timer=setTimeout(()=>{
+   cleanup();reject(new Error("Server response timed out. Please check the Google Sheet before retrying."));
+  },timeoutMs);
+  function cleanup(){
+   if(completed)return;completed=true;clearTimeout(timer);
+   delete window[callbackName];script.remove();
   }
-
-  const lastRow = sheet.getLastRow();
-
-  if (lastRow === 0) {
-    sheet.getRange(1, 1, 1, CUSTOMER_HEADERS.length)
-      .setValues([CUSTOMER_HEADERS]);
-  } else {
-    const existingHeaders = sheet
-      .getRange(1, 1, 1, CUSTOMER_HEADERS.length)
-      .getDisplayValues()[0];
-
-    CUSTOMER_HEADERS.forEach((header, index) => {
-      const current = String(existingHeaders[index] || "").trim();
-
-      if (!current) {
-        sheet.getRange(1, index + 1).setValue(header);
-      } else if (current.toLowerCase() !== header.toLowerCase()) {
-        throw new Error(
-          'Customers sheet header mismatch in column ' +
-          (index + 1) + '. Expected "' + header +
-          '" but found "' + current + '".'
-        );
-      }
-    });
-  }
-
-  if (sheet.getFrozenRows() < 1) {
-    sheet.setFrozenRows(1);
-  }
-
-  return sheet;
-}
-
-/* =========================================================
-   WEB APP ROUTER - JSONP
-========================================================= */
-
-function doGet(e) {
-  const params = (e && e.parameter) ? e.parameter : {};
-  const action = String(params.action || "").trim();
-  const callback = String(params.callback || "").trim();
-
-  let result;
-
-  try {
-    switch (action) {
-      case "getInitialData":
-        result = getInitialData_();
-        break;
-
-      case "getDashboard":
-        result = getDashboard_();
-        break;
-
-      case "saveCustomer":
-        result = saveCustomer_(parsePayload_(params));
-        break;
-
-      case "saveOrder":
-        result = saveOrder_(parsePayload_(params));
-        break;
-
-      case "appendItemsToOrder":
-        result = appendItemsToOrder_(parsePayload_(params));
-        break;
-
-      case "updatePayment":
-        result = updatePayment_(getPaymentPayload_(params));
-        break;
-
-      case "addProduct":
-        result = addProduct_(parsePayload_(params));
-        break;
-
-      case "checkConnection":
-        result = checkSpreadsheetConnection_();
-        break;
-
-      default:
-        result = {
-          ok: false,
-          success: false,
-          message: "Invalid or missing action: " + action
-        };
-    }
-  } catch (error) {
-    console.error(error && error.stack ? error.stack : error);
-    result = {
-      ok: false,
-      success: false,
-      status: "error",
-      message: error && error.message ? error.message : String(error)
-    };
-  }
-
-  return outputResponse_(result, callback);
-}
-
-/**
- * Optional POST handler.
- * Frontend may use JSONP GET requests.
- */
-function doPost(e) {
-  let result;
-
-  try {
-    const params = e && e.parameter ? e.parameter : {};
-    let payload = {};
-
-    if (e && e.postData && e.postData.contents) {
-      payload = JSON.parse(e.postData.contents);
-    } else {
-      payload = parsePayload_(params);
-    }
-
-    const action = String(
-      payload.action || params.action || ""
-    ).trim();
-
-    const data = payload.payload || payload;
-
-    switch (action) {
-      case "saveOrder":
-        result = saveOrder_(data);
-        break;
-
-      case "appendItemsToOrder":
-        result = appendItemsToOrder_(data);
-        break;
-
-      case "updatePayment":
-        result = updatePayment_(data);
-        break;
-
-      case "addProduct":
-        result = addProduct_(data);
-        break;
-
-      case "saveCustomer":
-        result = saveCustomer_(data);
-        break;
-
-      default:
-        result = {
-          ok: false,
-          success: false,
-          message: "Invalid action: " + action
-        };
-    }
-  } catch (error) {
-    result = {
-      ok: false,
-      success: false,
-      message: error && error.message ? error.message : String(error)
-    };
-  }
-
-  return ContentService
-    .createTextOutput(JSON.stringify(result))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-function outputResponse_(data, callback) {
-  const json = JSON.stringify(data);
-
-  if (callback && /^[a-zA-Z_$][0-9a-zA-Z_$]*$/.test(callback)) {
-    return ContentService
-      .createTextOutput(callback + "(" + json + ");")
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-
-  return ContentService
-    .createTextOutput(json)
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-function parsePayload_(params) {
-  if (params && params.payload) {
-    const parsed = JSON.parse(params.payload);
-    return parsed || {};
-  }
-
-  return params || {};
-}
-
-function getPaymentPayload_(params) {
-  const payload = parsePayload_(params);
-
-  return {
-    ...payload,
-    orderId: payload.orderId || payload.orderID ||
-      payload.id || params.orderId || params.orderID ||
-      params.id || "",
-    status: payload.status || payload.paymentStatus ||
-      params.status || params.paymentStatus || "Paid"
+  window[callbackName]=data=>{
+   cleanup();
+   if(!data){reject(new Error("Empty server response."));return;}
+   if(data.ok===false||data.success===false||data.status==="error"){
+    const message=data.message||data.error||"Server rejected the request.";
+    if(/invalid.*action|missing action/i.test(message))reject(new Error("Apps Script deployment is outdated: action not found. Deploy the latest Code.gs as a new version, keeping the existing Web App URL."));
+    else reject(new Error(message));
+    return;
+   }
+   resolve(data);
   };
+  script.onerror=()=>{cleanup();reject(new Error("Connection failed. Check internet and Apps Script deployment."));};
+  script.src=API_URL+"?"+query.toString();
+  document.body.appendChild(script);
+ });
+}
+async function api(action,extra={}){
+ const response=unwrap(await jsonp({action,...extra}));
+ if(response&&response.message&&/invalid.*action|missing action/i.test(response.message))throw new Error("Apps Script deployment does not contain the latest action: "+action+". Deploy Code.gs as a new version and keep the same Web App URL.");
+ return response;
 }
 
-/* =========================================================
-   INITIAL DATA
-========================================================= */
+/* NAVIGATION */
+const pageTitles = {  dashboard: "Dashboard",  billing: "New Billing",  customers: "New Customer",  orders: "Orders",  products: "Products",  reports: "Reports"};
 
-function getInitialData_() {
-  const products = getProducts_();
-  const orders = getOrders_();
-  const dashboard = getDashboardData_(orders);
-  const customers = getCustomers_();
+function openPage(page){
+ const target=$("page-"+page);if(!target)return;
+ document.querySelectorAll(".page").forEach(el=>el.classList.remove("active"));
+ document.querySelectorAll(".nav-item").forEach(el=>el.classList.remove("active"));
+ target.classList.add("active");
+ const nav=document.querySelector('.nav-item[data-page="'+page+'"]');
+ if(nav)nav.classList.add("active");
+ $("topTitle").textContent=pageTitles[page]||"Dashboard";
+ closeSidebar();
+ window.scrollTo({top:0,behavior:"instant"});
+ if(page==="orders")renderOrders();
+ if(page==="products")renderProducts();
+ if(page==="reports")renderReports();
+ if(page==="billing")renderCart();
+}
+document.addEventListener("click",event=>{
+ const nav=event.target.closest(".nav-item[data-page]");
+ if(nav){openPage(nav.dataset.page);return;}
+ const go=event.target.closest("[data-go]");
+ if(go){openPage(go.dataset.go);return;}
+ const filter=event.target.closest("[data-report-filter]");
+ if(filter){showOrdersFilter(filter.dataset.reportFilter);return;}
+});
+function toggleSidebar(){$("sidebar").classList.toggle("open");$("overlay").classList.toggle("show");}
+function closeSidebar(){$("sidebar").classList.remove("open");$("overlay").classList.remove("show");}
+$("menuBtn").addEventListener("click",toggleSidebar);
+$("overlay").addEventListener("click",closeSidebar);
 
-  const categories = [...new Set(
-    products.map(p => p.category).filter(Boolean)
-  )];
-
-  return {
-    ok: true,
-    success: true,
-    products: products,
-    items: products,
-    master: products,
-    categories: categories,
-    orders: orders,
-    customers: customers,
-    dashboard: dashboard,
-    apiVersion: CONFIG.API_VERSION
-  };
+function showOrdersFilter(filter){
+ $("orderFilter").value=filter==="today"?"all":filter;
+ $("orderSearch").value="";
+ openPage("orders");
+ if(filter==="today"){
+  renderOrders(orders.filter(o=>orderDateKey(o)===todayString()));
+  $("orderPageDesc").textContent="Showing today's orders.";
+ }else{
+  renderOrders();
+  $("orderPageDesc").textContent=filter==="all"?"Showing all orders.":"Showing "+filter+" orders.";
+ }
 }
 
-function getProducts_() {
-  const sheet = getMasterSheet_();
-  const lastRow = sheet.getLastRow();
-
-  if (lastRow < 2) return [];
-
-  const values = sheet.getRange(2, 1, lastRow - 1, 3).getValues();
-  const products = [];
-
-  values.forEach((row, index) => {
-    const category = String(row[0] || "").trim();
-    const item = String(row[1] || "").trim();
-    const price = Number(row[2]) || 0;
-
-    if (!item) return;
-
-    products.push({
-      row: index + 2,
-      category: category || "Other",
-      item: item,
-      name: item,
-      price: price
-    });
-  });
-
-  return products;
+/* DATA NORMALIZATION */
+function normalizeProduct(p){
+ return{
+  category:String(first(p,["category","Category"],"Other")),
+  item:String(first(p,["item","Item","name","product"],"")),
+  price:Number(first(p,["price","Price"],0))||0
+ };
+}
+function normalizeOrder(o){
+ const raw=first(o,["items","Items","orderItems"],[]);
+ const items=Array.isArray(raw)?raw.map(i=>({
+  item:String(first(i,["item","Item","name"],"Item")),
+  category:String(first(i,["category","Category"],"")),
+  qty:Number(first(i,["qty","Qty","quantity"],0))||0,
+  price:Number(first(i,["price","Price"],0))||0
+ })):[];
+ return{
+  orderId:String(first(o,["orderId","orderID","Order ID","id"],"")),
+  timestamp:first(o,["timestamp","date","Timestamp","Date"],""),
+  timestampIso:String(first(o,["timestampIso","timestampISO"],"")),
+  dateKey:String(first(o,["dateKey","date_key"],"")),
+  name:String(first(o,["name","customerName","Name"],"Customer")),
+  phone:String(first(o,["phone","mobile","Phone"],"")),
+  items,
+  total:Number(first(o,["total","totalAmount","Total"],0))||0,
+  paymentStatus:String(first(o,["paymentStatus","status","Payment status"],"Un-Paid")),
+  invoiceUrl:String(first(o,["invoiceUrl","sendInvoice","Send Invoice"],"")),
+  paymentMsg:String(first(o,["paymentMsg","paymentMessage","Payment Msg"],""))
+ };
 }
 
-/* =========================================================
-   ADD PRODUCT TO MASTER
-========================================================= */
-
-function addProduct_(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-
-  try {
-    const item = String(
-      data.item || data.name || data.product || ""
-    ).trim();
-
-    const category = String(data.category || "").trim();
-    const price = Number(data.price);
-
-    if (!item) throw new Error("Product name is required.");
-    if (!category) throw new Error("Product category is required.");
-
-    if (
-      data.price === "" ||
-      data.price === null ||
-      data.price === undefined ||
-      !Number.isFinite(price) ||
-      price < 0
-    ) {
-      throw new Error("Enter a valid product price.");
-    }
-
-    const sheet = getMasterSheet_();
-    const lastRow = sheet.getLastRow();
-
-    if (lastRow >= 2) {
-      const existing = sheet
-        .getRange(2, 1, lastRow - 1, 3)
-        .getValues();
-
-      const duplicate = existing.some(row =>
-        String(row[0] || "").trim().toLowerCase() === category.toLowerCase() &&
-        String(row[1] || "").trim().toLowerCase() === item.toLowerCase()
-      );
-
-      if (duplicate) {
-        throw new Error("This product already exists in this category.");
-      }
-    }
-
-    const newRow = Math.max(lastRow + 1, 2);
-
-    // Only write A:C.
-    sheet.getRange(newRow, 1, 1, 3).setValues([[
-      category,
-      item,
-      price
-    ]]);
-
-    SpreadsheetApp.flush();
-
-    return {
-      ok: true,
-      success: true,
-      message: "Product added successfully.",
-      product: {
-        category: category,
-        item: item,
-        name: item,
-        price: price
-      }
-    };
-
-  } finally {
-    lock.releaseLock();
-  }
+/* LOAD AND AUTOMATIC SYNC */
+async function loadData(showMessage=false,quiet=false){
+ try{
+  if(!quiet)document.body.classList.add("loading");
+  const data=await api("getInitialData");
+  if(data.apiVersion!=="2026-12-16-customer-directory-1")throw new Error("Backend version mismatch. Please deploy the updated Code.gs as a NEW version before using this POS.");
+  products=(data.products||data.master||data.items||[]).map(normalizeProduct).filter(p=>p.item);
+  orders=(data.orders||[]).map(normalizeOrder);
+  customers=(data.customers||[]).map(normalizeCustomer);
+  if ($("customerTotalCount")) {$("customerTotalCount").textContent = customers.length;}
+  dashboardData=data.dashboard||{};
+  renderProductSuggestions();renderDashboard();renderOrders();renderProducts();renderReports();
+  lastSyncTime=new Date();
+  $("connectionText").textContent="Synced · "+lastSyncTime.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
+  if(showMessage)toast("Google Sheet data synced successfully.");
+  return true;
+ }catch(error){
+  console.error("Load error:",error);
+  $("connectionText").textContent="Sync failed";
+  if(!quiet)toast(error.message||"Unable to load data.");
+  return false;
+ }finally{
+  if(!quiet)document.body.classList.remove("loading");
+ }
 }
-
-/* =========================================================
-   ORDER ID GENERATOR
-========================================================= */
-
-function generateOrderId_(sheet) {
-  const lastRow = sheet.getLastRow();
-  let maxNumber = 0;
-
-  if (lastRow >= 2) {
-    const ids = sheet
-      .getRange(2, 1, lastRow - 1, 1)
-      .getDisplayValues();
-
-    ids.forEach(row => {
-      const id = String(row[0] || "").trim();
-      const match = id.match(/^MOMS(\d+)$/i);
-
-      if (match) {
-        maxNumber = Math.max(maxNumber, Number(match[1]));
-      }
-    });
-  }
-
-  return CONFIG.ORDER_PREFIX +
-    String(maxNumber + 1).padStart(CONFIG.ORDER_ID_DIGITS, "0");
+function startAutoRefresh(){
+ if(autoRefreshHandle)clearInterval(autoRefreshHandle);
+ autoRefreshHandle=setInterval(()=>{
+  if(!document.hidden&&!isSaving&&!isUpdatingPayment&&!isAddingProduct)loadData(false,true);
+ },AUTO_REFRESH_MS);
 }
+document.addEventListener("visibilitychange",()=>{
+ if(!document.hidden)loadData(false,true);
+});
 
-/* =========================================================
-   PRODUCT PRICE VALIDATION
-========================================================= */
-
-function getMasterPriceMap_() {
-  const sheet = getMasterSheet_();
-  const lastRow = sheet.getLastRow();
-  const map = new Map();
-
-  if (lastRow < 2) return map;
-
-  sheet.getRange(2, 1, lastRow - 1, 3).getValues().forEach(row => {
-    const category = String(row[0] || "").trim();
-    const item = String(row[1] || "").trim();
-
-    if (!item) return;
-
-    const key = item.toLowerCase();
-
-    if (!map.has(key)) map.set(key, []);
-
-    map.get(key).push({
-      category: category,
-      item: item,
-      price: Number(row[2]) || 0
-    });
-  });
-
-  return map;
+/* DATE AND DASHBOARD - DATE KEYS ARE IN ASIA/KOLKATA */
+function parseDate(value){
+ if(!value)return null;
+ if(value instanceof Date&&!isNaN(value))return value;
+ const s=String(value).trim(),iso=s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+ if(iso)return new Date(+iso[1],+iso[2]-1,+iso[3]);
+ const m=s.match(/^(\d{1,2})[\\/-](\d{1,2})[\\/-](\d{4})/);
+ if(m)return new Date(+m[3],+m[2]-1,+m[1]);
+ const d=new Date(s);return isNaN(d)?null:d;
 }
-
-function getMasterPriceFromMap_(map, itemName, category) {
-  const matches = map.get(
-    String(itemName || "").trim().toLowerCase()
-  ) || [];
-
-  const cat = String(category || "").trim().toLowerCase();
-
-  const found = matches.find(p =>
-    String(p.category).trim().toLowerCase() === cat
-  ) || matches[0];
-
-  if (found) return found;
-
-  throw new Error(
-    'Product "' + itemName + '" is not present in Master. Add it first.'
-  );
+function dateKeyFromDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function todayString(){return dateKeyFromDate(new Date());}
+function orderDateKey(o){
+ if(o.dateKey)return o.dateKey;
+ const iso=String(o.timestampIso||"").match(/^(\d{4}-\d{2}-\d{2})/);if(iso)return iso[1];
+ const d=parseDate(o.timestamp);return d?dateKeyFromDate(d):"";
 }
-
-/* =========================================================
-   SAVE NEW ORDER
-========================================================= */
-
-function saveOrder_(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-
-  try {
-    const sheet = getOrderSheet_();
-
-    const customerName = String(
-      data.name || data.customerName || ""
-    ).trim();
-
-    const phone = normalizePhone_(data.phone || data.mobile || "");
-
-    const paymentStatus = normalizePaymentStatus_(
-      data.paymentStatus || data.status || "Paid"
-    );
-
-    const items = Array.isArray(data.items) ? data.items : [];
-
-    if (!customerName) throw new Error("Customer name is required.");
-
-    if (!/^[6-9]\d{9}$/.test(phone)) {
-      throw new Error("Enter a valid 10-digit mobile number.");
-    }
-
-    if (!items.length) throw new Error("Add at least one product.");
-
-    const orderId = generateOrderId_(sheet);
-    const timestamp = new Date();
-    const rows = [];
-    let total = 0;
-
-    const masterPriceMap = getMasterPriceMap_();
-
-    items.forEach(item => {
-      const itemName = String(
-        item.item || item.name || ""
-      ).trim();
-
-      const qty = Number(item.qty || item.quantity);
-
-      if (!itemName) throw new Error("An order item has no name.");
-
-      const masterProduct = getMasterPriceFromMap_(
-        masterPriceMap,
-        itemName,
-        item.category || ""
-      );
-
-      if (!Number.isInteger(qty) || qty <= 0) {
-        throw new Error("Invalid quantity for " + itemName);
-      }
-
-      const price = Number(masterProduct.price) || 0;
-      const lineTotal = qty * price;
-
-      total += lineTotal;
-
-      rows.push([
-        orderId,
-        timestamp,
-        customerName,
-        phone,
-        masterProduct.item,
-        qty,
-        price,
-        "",
-        paymentStatus,
-        "",
-        ""
-      ]);
-    });
-
-    const startRow = Math.max(sheet.getLastRow() + 1, 2);
-
-    // Only write A:K. L and M remain untouched.
-    sheet.getRange(startRow, 1, rows.length, 11).setValues(rows);
-
-    processOrder_(sheet, startRow);
-    SpreadsheetApp.flush();
-
-    const savedOrder = {
-      orderId: orderId,
-      timestamp: timestamp,
-      name: customerName,
-      phone: phone,
-      items: rows.map(row => ({
-        item: row[4],
-        qty: row[5],
-        price: row[6]
-      })),
-      total: total,
-      paymentStatus: paymentStatus
-    };
-
-    return {
-      ok: true,
-      success: true,
-      status: "success",
-      orderId: orderId,
-      total: total,
-      itemCount: rows.length,
-      message: "Order saved successfully.",
-      invoiceUrl: buildWhatsAppUrl_(savedOrder, "invoice"),
-      paymentMsg: paymentStatus === "Paid"
-        ? buildWhatsAppUrl_(savedOrder, "payment")
-        : ""
-    };
-
-  } finally {
-    lock.releaseLock();
-  }
+function shiftDateKey(key,days){const d=parseDate(key)||new Date();d.setDate(d.getDate()+days);return dateKeyFromDate(d);}
+function statusPill(status){return String(status).toLowerCase()==="paid"?'<span class="pill paid">PAID</span>':'<span class="pill unpaid">UN-PAID</span>';}
+function renderDashboard(){
+ if(!$("dashboardDate"))return;
+ if(!dashboardSelectedDate)dashboardSelectedDate=todayString();
+ $("dashboardDate").value=dashboardSelectedDate;
+ const selected=orders.filter(o=>orderDateKey(o)===dashboardSelectedDate);
+ const sales=selected.reduce((s,o)=>s+o.total,0),paid=selected.filter(o=>o.paymentStatus.toLowerCase()==="paid").reduce((s,o)=>s+o.total,0),due=selected.filter(o=>o.paymentStatus.toLowerCase()!=="paid").reduce((s,o)=>s+o.total,0);
+ $("statSales").textContent=money(sales);$("statOrders").textContent=selected.length;$("statPaid").textContent=money(paid);$("statDue").textContent=money(due);
+ const recent=selected.slice(0,6);
+ $("recentOrders").innerHTML=recent.map(o=>`<tr><td><span class="order-id">${escapeHTML(o.orderId)}</span></td><td><span class="customer-name">${escapeHTML(o.name)}</span></td><td><strong>${money(o.total)}</strong></td><td>${statusPill(o.paymentStatus)}</td></tr>`).join("");
+ $("recentEmpty").style.display=recent.length?"none":"block";
+ const d=parseDate(dashboardSelectedDate);document.querySelector(".welcome p").textContent="Business summary for "+(d?d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):dashboardSelectedDate)+".";
 }
+$("dashboardDate").addEventListener("change",()=>{dashboardSelectedDate=$("dashboardDate").value||todayString();renderDashboard();});
+$("dashboardPrev").addEventListener("click",()=>{dashboardSelectedDate=shiftDateKey(dashboardSelectedDate||todayString(),-1);renderDashboard();});
+$("dashboardNext").addEventListener("click",()=>{dashboardSelectedDate=shiftDateKey(dashboardSelectedDate||todayString(),1);renderDashboard();});
+$("dashboardToday").addEventListener("click",()=>{dashboardSelectedDate=todayString();renderDashboard();});
 
-/* =========================================================
-   APPEND ITEMS TO AN EXISTING ORDER
-========================================================= */
-
-function appendItemsToOrder_(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-
-  try {
-    const orderId = String(
-      data.orderId || data.orderID || ""
-    ).trim();
-
-    if (!orderId) throw new Error("Order ID is required.");
-
-    const sheet = getOrderSheet_();
-    const lastRow = sheet.getLastRow();
-
-    if (lastRow < 2) throw new Error("No orders found.");
-
-    const values = sheet
-      .getRange(2, 1, lastRow - 1, 11)
-      .getValues();
-
-    const matching = [];
-
-    values.forEach((row, index) => {
-      if (String(row[0] || "").trim() === orderId) {
-        matching.push({
-          rowNumber: index + 2,
-          row: row
-        });
-      }
-    });
-
-    if (!matching.length) {
-      throw new Error("Order not found: " + orderId);
-    }
-
-    const firstRow = matching[0].row;
-    const customerName = String(firstRow[2] || "").trim();
-    const phone = normalizePhone_(firstRow[3]);
-
-    const requestedName = String(
-      data.name || data.customerName || customerName
-    ).trim();
-
-    const requestedPhone = normalizePhone_(
-      data.phone || data.mobile || phone
-    );
-
-    if (
-      requestedName.toLowerCase() !== customerName.toLowerCase() ||
-      requestedPhone !== phone
-    ) {
-      throw new Error(
-        "Customer details do not match this existing order. Please select the correct Order ID."
-      );
-    }
-
-    const items = Array.isArray(data.items) ? data.items : [];
-
-    if (!items.length) throw new Error("Add at least one new product.");
-
-    const priceMap = getMasterPriceMap_();
-
-    const currentStatus = normalizePaymentStatus_(
-      matching[matching.length - 1].row[8] || "Un-Paid"
-    );
-
-    const paymentStatus = data.paymentStatus
-      ? normalizePaymentStatus_(data.paymentStatus)
-      : currentStatus;
-
-    const timestamp = firstRow[1] || new Date();
-    const rows = [];
-    let addedTotal = 0;
-
-    items.forEach(item => {
-      const itemName = String(
-        item.item || item.name || ""
-      ).trim();
-
-      if (!itemName) throw new Error("An order item has no name.");
-
-      const qty = Number(item.qty || item.quantity);
-
-      if (!Number.isInteger(qty) || qty <= 0) {
-        throw new Error("Invalid quantity for " + itemName);
-      }
-
-      const product = getMasterPriceFromMap_(
-        priceMap,
-        itemName,
-        item.category || ""
-      );
-
-      const price = Number(product.price) || 0;
-
-      addedTotal += qty * price;
-
-      rows.push([
-        orderId,
-        timestamp,
-        customerName,
-        phone,
-        product.item,
-        qty,
-        price,
-        "",
-        paymentStatus,
-        "",
-        ""
-      ]);
-    });
-
-    const startRow = Math.max(sheet.getLastRow() + 1, 2);
-
-    // Only append A:K. L and M remain untouched.
-    sheet.getRange(startRow, 1, rows.length, 11).setValues(rows);
-
-    matching.forEach(entry => {
-      sheet.getRange(entry.rowNumber, 9).setValue(paymentStatus);
-    });
-
-    processOrder_(sheet, startRow);
-    SpreadsheetApp.flush();
-
-    const oldTotal = matching.reduce((sum, entry) =>
-      sum +
-      (Number(entry.row[5]) || 0) *
-      (Number(entry.row[6]) || 0),
-      0
-    );
-
-    const completeOrder = {
-      orderId: orderId,
-      timestamp: timestamp,
-      name: customerName,
-      phone: phone,
-      items: matching.map(entry => ({
-        item: String(entry.row[4] || ""),
-        qty: Number(entry.row[5]) || 0,
-        price: Number(entry.row[6]) || 0
-      })).concat(rows.map(row => ({
-        item: row[4],
-        qty: row[5],
-        price: row[6]
-      }))),
-      total: oldTotal + addedTotal,
-      paymentStatus: paymentStatus
-    };
-
-    return {
-      ok: true,
-      success: true,
-      status: "success",
-      orderId: orderId,
-      addedItemCount: rows.length,
-      addedAmount: addedTotal,
-      total: completeOrder.total,
-      paymentStatus: paymentStatus,
-      invoiceUrl: buildWhatsAppUrl_(completeOrder, "invoice"),
-      paymentMsg: paymentStatus === "Paid"
-        ? buildWhatsAppUrl_(completeOrder, "payment")
-        : "",
-      message: "Items added to existing order successfully."
-    };
-
-  } finally {
-    lock.releaseLock();
-  }
+/* PRODUCT SUGGESTIONS */
+function renderProductSuggestions(){
+ $("suggestionList").classList.remove("show");
+ const names=[...new Set(products.map(p=>p.category).filter(Boolean))];
+ $("categoryOptions").innerHTML=names.map(c=>`<option value="${escapeHTML(c)}"></option>`).join("");
 }
-
-/* =========================================================
-   CUSTOMER DIRECTORY
-   Customers sheet: A Customer ID | B Name | C Phone | D Created At
-========================================================= */
-
-/**
- * Generates the next unique customer ID by checking existing IDs.
- * Deleting a customer row will not cause an existing ID to repeat.
- */
-function generateCustomerId_(sheet) {
-  const lastRow = sheet.getLastRow();
-  let maxNumber = 0;
-
-  if (lastRow >= 2) {
-    const ids = sheet
-      .getRange(2, 1, lastRow - 1, 1)
-      .getDisplayValues();
-
-    ids.forEach(row => {
-      const id = String(row[0] || "").trim();
-      const match = id.match(/^CUST(\d+)$/i);
-
-      if (match) {
-        maxNumber = Math.max(maxNumber, Number(match[1]));
-      }
-    });
-  }
-
-  return CONFIG.CUSTOMER_PREFIX +
-    String(maxNumber + 1).padStart(CONFIG.CUSTOMER_ID_DIGITS, "0");
+function searchProducts(){
+ const query=$("productSearchInput").value.trim().toLowerCase(),list=$("suggestionList");activeSuggestionIndex=-1;
+ if(!query){list.innerHTML="";list.classList.remove("show");selectedProduct=null;return;}
+ const matches=products.filter(p=>p.item.toLowerCase().includes(query)).slice(0,15);
+ list.innerHTML=matches.map(p=>`<div class="suggestion-option" data-product-index="${products.indexOf(p)}"><strong>${escapeHTML(p.item)}</strong><small>${escapeHTML(p.category)} · ${money(p.price)}</small></div>`).join("");
+ if(!matches.length)list.innerHTML='<div class="suggestion-option">No matching product found. Use “Add to Master” below.</div>';
+ list.classList.add("show");
 }
-
-/**
- * Returns customers in newest-first order.
- */
-function getCustomers_() {
-  const sheet = getCustomersSheet_();
-  const lastRow = sheet.getLastRow();
-
-  if (lastRow < 2) return [];
-
-  return sheet
-    .getRange(2, 1, lastRow - 1, 4)
-    .getValues()
-    .filter(row =>
-      String(row[1] || "").trim() &&
-      /^[6-9]\d{9}$/.test(normalizePhone_(row[2]))
-    )
-    .map(row => ({
-      customerId: String(row[0] || ""),
-      name: String(row[1] || "").trim(),
-      phone: normalizePhone_(row[2]),
-      createdAt: row[3] instanceof Date
-        ? formatDisplayDate_(row[3])
-        : String(row[3] || "")
-    }))
-    .reverse();
+function selectSuggestion(index){
+ const options=[...$("suggestionList").querySelectorAll("[data-product-index]")];if(index<0||index>=options.length)return false;
+ const p=products[Number(options[index].dataset.productIndex)];if(!p)return false;
+ selectedProduct=p;$("productSearchInput").value=p.item;$("productPrice").value=p.price;$("suggestionList").classList.remove("show");$("productQty").focus();return true;
 }
-
-/**
- * Saves a customer after validating name and phone.
- * Duplicate check uses normalized name + normalized phone.
- */
-function saveCustomer_(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-
-  try {
-    const name = String(
-      data.name || data.customerName || ""
-    ).trim();
-
-    const phone = normalizePhone_(
-      data.phone || data.mobile || ""
-    );
-
-    if (!name) throw new Error("Customer name is required.");
-
-    if (!/^[6-9]\d{9}$/.test(phone)) {
-      throw new Error("Enter a valid 10-digit mobile number.");
-    }
-
-    const sheet = getCustomersSheet_();
-    const lastRow = sheet.getLastRow();
-
-    if (lastRow >= 2) {
-      const existing = sheet
-        .getRange(2, 1, lastRow - 1, 4)
-        .getValues();
-
-      for (let i = 0; i < existing.length; i++) {
-        const oldName = String(existing[i][1] || "").trim();
-        const oldPhone = normalizePhone_(existing[i][2]);
-
-        if (
-          oldName.toLowerCase() === name.toLowerCase() &&
-          oldPhone === phone
-        ) {
-          return {
-            ok: true,
-            success: true,
-            alreadyExists: true,
-            customer: {
-              customerId: String(existing[i][0] || ""),
-              name: oldName,
-              phone: oldPhone
-            },
-            message: "This customer is already saved."
-          };
-        }
-      }
-    }
-
-    const customerId = generateCustomerId_(sheet);
-    const newRow = Math.max(sheet.getLastRow() + 1, 2);
-
-    sheet.getRange(newRow, 1, 1, 4).setValues([[
-      customerId,
-      name,
-      phone,
-      new Date()
-    ]]);
-
-    SpreadsheetApp.flush();
-
-    return {
-      ok: true,
-      success: true,
-      alreadyExists: false,
-      customer: {
-        customerId: customerId,
-        name: name,
-        phone: phone
-      },
-      message: "Customer saved successfully."
-    };
-
-  } finally {
-    lock.releaseLock();
-  }
+function highlightSuggestion(index){
+ const options=[...$("suggestionList").querySelectorAll("[data-product-index]")];if(!options.length)return;
+ activeSuggestionIndex=(index+options.length)%options.length;
+ options.forEach((el,i)=>el.classList.toggle("active",i===activeSuggestionIndex));
+ options[activeSuggestionIndex].scrollIntoView({block:"nearest"});
 }
+$("productSearchInput").addEventListener("input",()=>{selectedProduct=null;searchProducts();});
+$("productSearchInput").addEventListener("focus",searchProducts);
+$("suggestionList").addEventListener("click",event=>{
+ const option=event.target.closest("[data-product-index]");if(!option)return;
+ const options=[...$("suggestionList").querySelectorAll("[data-product-index]")];selectSuggestion(options.indexOf(option));
+});
+document.addEventListener("click",event=>{if(!event.target.closest(".suggestion-wrap"))$("suggestionList").classList.remove("show");});
+$("productSearchInput").addEventListener("keydown",event=>{
+ const options=[...$("suggestionList").querySelectorAll("[data-product-index]")];
+ if(event.key==="ArrowDown"&&options.length){event.preventDefault();highlightSuggestion(activeSuggestionIndex+1);}
+ else if(event.key==="ArrowUp"&&options.length){event.preventDefault();highlightSuggestion(activeSuggestionIndex<0?options.length-1:activeSuggestionIndex-1);}
+ else if(event.key==="Enter"){event.preventDefault();if(options.length)selectSuggestion(activeSuggestionIndex<0?0:activeSuggestionIndex);else openProductModal(true);}
+ else if(event.key==="Escape")$("suggestionList").classList.remove("show");
+});
 
-/* =========================================================
-   PAYMENT STATUS UPDATE
-========================================================= */
-
-function updatePayment_(data) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-
-  try {
-    const orderId = String(
-      data.orderId || data.orderID || data.id || ""
-    ).trim();
-
-    const status = normalizePaymentStatus_(
-      data.status || data.paymentStatus || "Paid"
-    );
-
-    if (!orderId) throw new Error("Order ID is required.");
-
-    const sheet = getOrderSheet_();
-    const lastRow = sheet.getLastRow();
-
-    if (lastRow < 2) throw new Error("No orders found.");
-
-    const ids = sheet
-      .getRange(2, 1, lastRow - 1, 1)
-      .getDisplayValues();
-
-    const matchingRows = [];
-
-    ids.forEach((row, index) => {
-      if (String(row[0]).trim() === orderId) {
-        matchingRows.push(index + 2);
-      }
-    });
-
-    if (!matchingRows.length) {
-      throw new Error("Order not found: " + orderId);
-    }
-
-    matchingRows.forEach(rowNumber => {
-      sheet.getRange(rowNumber, 9).setValue(status);
-    });
-
-    processOrder_(sheet, matchingRows[0]);
-    SpreadsheetApp.flush();
-
-    return {
-      ok: true,
-      success: true,
-      status: "success",
-      orderId: orderId,
-      paymentStatus: status,
-      message: "Payment status updated successfully."
-    };
-
-  } finally {
-    lock.releaseLock();
-  }
+/* CUSTOMER DIRECTORY: SEARCH BY NAME OR MOBILE */
+function normalizeCustomer(c){
+ return {customerId:String(c.customerId||c.id||""),name:String(c.name||c.customerName||""),phone:String(c.phone||c.mobile||"").replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"")};
 }
+function customerSearch(rawQuery){
+ const q=String(rawQuery===undefined?$("customerName").value:rawQuery).trim().toLowerCase(),phoneQ=q.replace(/\D/g,"");
+ const box=$("customerSuggestions");customerSuggestionIndex=-1;
+ if(!q){box.innerHTML="";box.classList.remove("show");return;}
+ const matches=customers.filter(c=>c.name.toLowerCase().includes(q)|| (phoneQ&&c.phone.includes(phoneQ))).slice(0,10);
+ box.innerHTML=matches.map((c,i)=>`<div class="customer-option" data-customer-index="${i}"><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.phone)}</small></div>`).join("");
+ if(!matches.length){box.innerHTML='<div class="customer-option"><small>No saved customer found. Enter details and use Save Customer.</small></div>';}
+ box.classList.add("show");
+ window.customerSearchMatches=matches;
+}
+function selectCustomer(index){
+ const c=(window.customerSearchMatches||[])[index];if(!c)return;
+ $("customerName").value=c.name;$("customerPhone").value=c.phone;
+ $("customerSuggestions").classList.remove("show");$("customerSaveHint").textContent="Saved customer selected.";
+}
+$("customerName").addEventListener("input",()=>{ $("customerSaveHint").textContent="Search saved customers by name or mobile number.";customerSearch(); });
+$("customerName").addEventListener("focus",()=>{if($("customerName").value.trim())customerSearch();});
+$("customerPhone").addEventListener("input",()=>{const value=$("customerPhone").value.trim();if(value.length>=3)customerSearch(value);else if(!$("customerName").value.trim())$("customerSuggestions").classList.remove("show");});
+$("customerPhone").addEventListener("focus",()=>{if($("customerPhone").value.trim())customerSearch($("customerPhone").value);});
+$("customerSuggestions").addEventListener("click",e=>{const option=e.target.closest("[data-customer-index]");if(option)selectCustomer(Number(option.dataset.customerIndex));});
+document.addEventListener("click",e=>{if(!e.target.closest(".customer-search-wrap"))$("customerSuggestions").classList.remove("show");});
+$("customerName").addEventListener("keydown",e=>{
+ const options=[...$("customerSuggestions").querySelectorAll("[data-customer-index]")];
+ if(e.key==="ArrowDown"&&options.length){e.preventDefault();customerSuggestionIndex=(customerSuggestionIndex+1)%options.length;options.forEach((o,i)=>o.classList.toggle("active",i===customerSuggestionIndex));options[customerSuggestionIndex].scrollIntoView({block:"nearest"});}
+ else if(e.key==="ArrowUp"&&options.length){e.preventDefault();customerSuggestionIndex=customerSuggestionIndex<=0?options.length-1:customerSuggestionIndex-1;options.forEach((o,i)=>o.classList.toggle("active",i===customerSuggestionIndex));options[customerSuggestionIndex].scrollIntoView({block:"nearest"});}
+ else if(e.key==="Enter"&&options.length){e.preventDefault();selectCustomer(customerSuggestionIndex<0?0:customerSuggestionIndex);}
+ else if(e.key==="Escape")$("customerSuggestions").classList.remove("show");
+});
+async function saveCustomer(){
+ const name=$("customerName").value.trim(),phone=$("customerPhone").value.replace(/\D/g,"");
+ if(!name)return toast("Enter customer name first.");
+ if(!/^[6-9]\d{9}$/.test(phone))return toast("Enter a valid 10-digit mobile number.");
+ const btn=$("saveCustomerBtn");btn.disabled=true;btn.textContent="Saving...";
+ try{
+  const result=await api("saveCustomer",{payload:JSON.stringify({name,phone})});
+  if(result.ok===false||result.success===false)throw new Error(result.message||"Customer could not be saved.");
+  const saved=normalizeCustomer(result.customer||{name,phone,customerId:result.customerId});
+  const existing=customers.findIndex(c=>c.phone===saved.phone&&c.name.toLowerCase()===saved.name.toLowerCase());
+  if(existing>=0)customers[existing]=saved;else customers.unshift(saved);
+  $("customerSaveHint").textContent="Customer saved successfully.";
+  toast(result.message||"Customer saved successfully.");
+ }catch(error){console.error(error);toast(error.message||"Unable to save customer. Redeploy the latest Apps Script if the action is invalid.");}
+ finally{btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-user-plus"></i> Save Customer';}
+}
+$("saveCustomerBtn").addEventListener("click",saveCustomer);
 
-function normalizePaymentStatus_(status) {
-  const value = String(status || "").trim().toLowerCase();
+/* NEW CUSTOMER PAGE */
 
-  if (value === "paid") return "Paid";
+/* CONTACT PICKER - NEW CUSTOMER */
+async function chooseNewCustomerFromContacts() {
 
   if (
-    value === "un-paid" ||
-    value === "unpaid" ||
-    value === "pending" ||
-    value === "not paid"
+    !window.isSecureContext ||
+    !("contacts" in navigator) ||
+    typeof navigator.contacts.select !== "function"
   ) {
-    return "Un-Paid";
+    toast(
+      "Contact Picker is not supported on this device/browser. Please enter details manually."
+    );
+    return;
   }
-
-  throw new Error("Invalid payment status. Use Paid or Un-Paid.");
-}
-
-/* =========================================================
-   PROCESS ORDER - INVOICE, PAYMENT MESSAGE AND TOTAL
-========================================================= */
-
-function processOrder_(sheet, rowNumber) {
-  const orderId = String(
-    sheet.getRange(rowNumber, 1).getDisplayValue()
-  ).trim();
-
-  if (!orderId) return;
-
-  const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return;
-
-  const data = sheet
-    .getRange(2, 1, lastRow - 1, 11)
-    .getValues();
-
-  const group = [];
-
-  data.forEach((row, index) => {
-    if (String(row[0]).trim() === orderId) {
-      group.push({
-        rowNumber: index + 2,
-        values: row
-      });
-    }
-  });
-
-  if (!group.length) return;
-
-  const finalRow = group[group.length - 1].rowNumber;
-  const first = group[0].values;
-
-  const order = {
-    orderId: orderId,
-    timestamp: first[1],
-    name: String(first[2] || ""),
-    phone: normalizePhone_(first[3]),
-    items: [],
-    total: 0,
-    paymentStatus: normalizePaymentStatus_(
-      group[group.length - 1].values[8] || "Un-Paid"
-    )
-  };
-
-  group.forEach(entry => {
-    const row = entry.values;
-    const qty = Number(row[5]) || 0;
-    const price = Number(row[6]) || 0;
-
-    order.items.push({
-      item: String(row[4] || ""),
-      qty: qty,
-      price: price
-    });
-
-    order.total += qty * price;
-  });
-
-  const invoice =
-    '=HYPERLINK("' +
-    escapeFormulaString_(buildWhatsAppUrl_(order, "invoice")) +
-    '","Send Invoice")';
-
-  const payment = order.paymentStatus === "Paid"
-    ? '=HYPERLINK("' +
-      escapeFormulaString_(buildWhatsAppUrl_(order, "payment")) +
-      '","Payment Confirmed")'
-    : "";
-
-  group.forEach(entry => {
-    if (entry.rowNumber !== finalRow) {
-      sheet.getRange(entry.rowNumber, 8).clearContent();
-      sheet.getRange(entry.rowNumber, 10, 1, 2).clearContent();
-    }
-  });
-
-  sheet.getRange(finalRow, 8).setFormula(invoice);
-
-  if (payment) {
-    sheet.getRange(finalRow, 10).setFormula(payment);
-  } else {
-    sheet.getRange(finalRow, 10).clearContent();
-  }
-
-  sheet.getRange(finalRow, 11).setValue(order.total);
-}
-
-function escapeFormulaString_(value) {
-  return String(value).replace(/"/g, '""');
-}
-
-/* =========================================================
-   WHATSAPP MESSAGE GENERATOR
-========================================================= */
-
-function buildWhatsAppUrl_(order, type) {
-  const phone = normalizePhone_(order.phone);
-  const whatsappNumber = "91" + phone;
-
-  let message = "";
-
-  if (type === "invoice") {
-    const lines = order.items.map(item =>
-      "• " + item.item + " – " + item.qty +
-      "x - ₹" + item.price + " = ₹" +
-      (item.qty * item.price)
-    ).join("\n");
-
-    message =
-      "Hi " + order.name + " 👋,\n\n" +
-      "🧾 Order ID: " + order.orderId + "\n\n" +
-      "You purchased:\n" +
-      "——————————————\n" +
-      lines + "\n\n" +
-      "💰 Order Total: ₹" + order.total + "\n\n" +
-      "🙏 Thank you for shopping with Moms Kitchen!";
-
-  } else if (type === "payment") {
-    message =
-      "Hi " + order.name + " 👋,\n\n" +
-      "✅ Payment received for Order ID: " + order.orderId +
-      "\n\n" +
-      "🙏 Thank you!\n" +
-      "– Team Moms Kitchen";
-  }
-
-  return "https://wa.me/" + whatsappNumber +
-    "?text=" + encodeURIComponent(message);
-}
-
-function normalizePhone_(phone) {
-  let value = String(phone || "").replace(/\D/g, "");
-
-  if (value.startsWith("91") && value.length === 12) {
-    value = value.substring(2);
-  }
-
-  if (value.startsWith("0") && value.length === 11) {
-    value = value.substring(1);
-  }
-
-  return value;
-}
-
-/* =========================================================
-   GET ALL ORDERS - GROUP MULTIPLE ITEMS
-========================================================= */
-
-function getOrders_() {
-  const sheet = getOrderSheet_();
-  const lastRow = sheet.getLastRow();
-
-  if (lastRow < 2) return [];
-
-  const startRow = Math.max(2, lastRow - CONFIG.MAX_ORDERS + 1);
-
-  const values = sheet.getRange(
-    startRow,
-    1,
-    lastRow - startRow + 1,
-    11
-  ).getValues();
-
-  const groups = {};
-  const orderSequence = [];
-
-  values.forEach((row, index) => {
-    const orderId = String(row[0] || "").trim();
-    if (!orderId) return;
-
-    if (!groups[orderId]) {
-      groups[orderId] = {
-        orderId: orderId,
-        timestamp: row[1],
-        name: String(row[2] || ""),
-        phone: normalizePhone_(row[3]),
-        items: [],
-        total: 0,
-        paymentStatus: "Un-Paid",
-        _lastRow: startRow + index,
-        _storedTotal: Number(row[10]) || 0
-      };
-
-      orderSequence.push(orderId);
-    }
-
-    const group = groups[orderId];
-    const qty = Number(row[5]) || 0;
-    const price = Number(row[6]) || 0;
-
-    group.items.push({
-      item: String(row[4] || ""),
-      qty: qty,
-      price: price
-    });
-
-    group._lastRow = startRow + index;
-
-    if (row[1]) group.timestamp = row[1];
-    if (row[2]) group.name = String(row[2]);
-    if (row[3]) group.phone = normalizePhone_(row[3]);
-
-    if (row[8]) {
-      group.paymentStatus = normalizePaymentStatus_(row[8]);
-    }
-  });
-
-  const result = orderSequence.map(orderId => {
-    const order = groups[orderId];
-
-    const storedTotal = Number(order._storedTotal) || 0;
-
-    order.total = storedTotal !== 0
-      ? storedTotal
-      : order.items.reduce(
-          (sum, item) => sum + item.qty * item.price,
-          0
-        );
-
-    delete order._storedTotal;
-
-    order.invoiceUrl = buildWhatsAppUrl_(order, "invoice");
-
-    order.paymentMsg = order.paymentStatus === "Paid"
-      ? buildWhatsAppUrl_(order, "payment")
-      : "";
-
-    order.dateKey = formatDateKey_(order.timestamp);
-    order.timestampIso = formatTimestampIso_(order.timestamp);
-    order.timestamp = formatDisplayDate_(order.timestamp);
-
-    delete order._lastRow;
-
-    order.status = order.paymentStatus;
-
-    return order;
-  });
-
-  return result.reverse();
-}
-
-/* =========================================================
-   DATE HELPERS - ASIA/KOLKATA
-========================================================= */
-
-function formatDateKey_(value) {
-  const date = toDate_(value);
-  if (!date) return "";
-
-  return Utilities.formatDate(
-    date,
-    CONFIG.TIMEZONE,
-    "yyyy-MM-dd"
-  );
-}
-
-function formatTimestampIso_(value) {
-  const date = toDate_(value);
-  if (!date) return "";
-
-  return Utilities.formatDate(
-    date,
-    CONFIG.TIMEZONE,
-    "yyyy-MM-dd'T'HH:mm:ss"
-  );
-}
-
-function formatDisplayDate_(value) {
-  const date = toDate_(value);
-  if (!date) return String(value || "");
-
-  return Utilities.formatDate(
-    date,
-    CONFIG.TIMEZONE,
-    "dd MMM yyyy, hh:mm a"
-  );
-}
-
-function toDate_(value) {
-  if (value instanceof Date && !isNaN(value.getTime())) {
-    return value;
-  }
-
-  if (!value) return null;
-
-  const parsed = new Date(value);
-
-  return isNaN(parsed.getTime()) ? null : parsed;
-}
-
-/* =========================================================
-   DASHBOARD CALCULATIONS
-========================================================= */
-
-function getDashboardData_(orders) {
-  const todayKey = Utilities.formatDate(
-    new Date(),
-    CONFIG.TIMEZONE,
-    "yyyy-MM-dd"
-  );
-
-  const todayOrders = orders.filter(order =>
-    order.dateKey === todayKey
-  );
-
-  let todaySales = 0;
-  let todayPaid = 0;
-  let todayPending = 0;
-
-  todayOrders.forEach(order => {
-    todaySales += Number(order.total) || 0;
-
-    if (order.paymentStatus === "Paid") {
-      todayPaid += Number(order.total) || 0;
-    } else {
-      todayPending += Number(order.total) || 0;
-    }
-  });
-
-  return {
-    todayDate: todayKey,
-    todayOrders: todayOrders.length,
-    todaySales: todaySales,
-    todayPaid: todayPaid,
-    todayPending: todayPending,
-    totalOrders: orders.length,
-    totalSales: orders.reduce((sum, order) =>
-      sum + (Number(order.total) || 0), 0
-    ),
-    paidOrders: orders.filter(o =>
-      o.paymentStatus === "Paid"
-    ).length,
-    unpaidOrders: orders.filter(o =>
-      o.paymentStatus !== "Paid"
-    ).length
-  };
-}
-
-function getDashboard_() {
-  const orders = getOrders_();
-
-  return {
-    ok: true,
-    success: true,
-    dashboard: getDashboardData_(orders),
-    orders: orders
-  };
-}
-
-/* =========================================================
-   MANUAL SHEET EDIT SYNCHRONIZATION
-========================================================= */
-
-/**
- * If column I (Payment status) is edited manually,
- * all rows of that order are synchronized.
- *
- * Installable onEdit trigger can be used if required.
- */
-function onEdit(e) {
-  if (!e || !e.range) return;
-
-  const sheet = e.range.getSheet();
-
-  if (sheet.getName() !== CONFIG.ORDERS_SHEET) return;
-
-  const startCol = e.range.getColumn();
-  const endCol = startCol + e.range.getNumColumns() - 1;
-
-  if (startCol > 9 || endCol < 9) return;
-
-  const startRow = Math.max(2, e.range.getRow());
-  const endRow = e.range.getLastRow();
-
-  if (endRow < 2) return;
-
-  const lock = LockService.getScriptLock();
 
   try {
-    lock.waitLock(20000);
 
-    const orderIds = new Set();
+    const selectedContacts = await navigator.contacts.select(
+      ["name", "tel"],
+      { multiple: True }
+    );
 
-    for (let row = startRow; row <= endRow; row++) {
-      const orderId = String(
-        sheet.getRange(row, 1).getDisplayValue()
-      ).trim();
-
-      if (!orderId) continue;
-
-      const status = sheet.getRange(row, 9).getValue();
-
-      try {
-        const normalized = normalizePaymentStatus_(status);
-
-        sheet.getRange(row, 9).setValue(normalized);
-        orderIds.add(orderId);
-
-      } catch (error) {
-        console.warn("Invalid payment status at row " + row);
-      }
+    if (!selectedContacts || selectedContacts.length === 0) {
+      return;
     }
 
-    orderIds.forEach(orderId => {
-      const row = findOrderRow_(sheet, orderId);
+const importedContacts = selectedContacts.map(contact => {
 
-      if (row) {
-        syncPaymentStatus_(sheet, orderId, row);
-      }
-    });
+  const name = Array.isArray(contact.name)
+    ? (contact.name.find(value => String(value).trim()) || "")
+    : "";
 
-    SpreadsheetApp.flush();
+  const rawPhone = Array.isArray(contact.tel)
+    ? (contact.tel.find(value => String(value).trim()) || "")
+    : "";
+
+  let phone = String(rawPhone).replace(/\D/g, "");
+
+  if (phone.startsWith("0091") && phone.length === 14) {
+    phone = phone.slice(4);
+  } else if (phone.startsWith("91") && phone.length === 12) {
+    phone = phone.slice(2);
+  }
+
+  return {
+    name: String(name).trim(),
+    phone: phone
+  };
+
+}).filter(contact =>
+  contact.name &&
+  /^[6-9]\d{9}$/.test(contact.phone)
+);
+
+if (importedContacts.length === 0) {
+  toast("No valid contacts found.");
+  return;
+}
+
+console.table(importedContacts);
+
+toast(
+  importedContacts.length + " valid contacts selected. Bulk saving is the next step."
+);
 
   } catch (error) {
-    console.error("onEdit error: " + error.message);
 
+    if (error && error.name === "AbortError") {
+      return;
+    }
+
+    console.error("New Customer Contact Picker Error:", error);
+
+    toast(
+      "Unable to read this contact. Please enter details manually."
+    );
+  }
+}
+
+async function createNewCustomer() {
+  const name = $("newCustomerName").value.trim();
+  const phone = $("newCustomerPhone").value.replace(/\D/g, "");
+
+  if (!name) {
+    $("newCustomerName").focus();
+    return toast("Please enter customer name.");
+  }
+
+  if (!/^[6-9]\d{9}$/.test(phone)) {
+    $("newCustomerPhone").focus();
+    return toast("Enter a valid 10-digit mobile number.");
+  }
+
+  const duplicate = customers.find(c =>
+    c.name.toLowerCase() === name.toLowerCase() &&
+    c.phone === phone
+  );
+
+  if (duplicate) {
+    return toast("This customer is already saved.");
+  }
+
+  const btn = $("createCustomerBtn");
+  btn.disabled = true;
+  btn.innerHTML =
+    '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+  try {
+    const result = await api("saveCustomer", {
+      payload: JSON.stringify({ name, phone })
+    });
+
+    if (
+      result.ok === false ||
+      result.success === false ||
+      result.status === "error"
+    ) {
+      throw new Error(result.message || "Customer could not be saved.");
+    }
+
+    const saved = normalizeCustomer(
+      result.customer || {
+        name,
+        phone,
+        customerId: result.customerId
+      }
+    );
+
+    const existing = customers.findIndex(c =>
+      c.phone === saved.phone &&
+      c.name.toLowerCase() === saved.name.toLowerCase()
+    );
+
+    if (existing >= 0) {
+      customers[existing] = saved;
+    } else {
+      customers.unshift(saved);
+    }
+
+    $("customerTotalCount").textContent = customers.length;
+
+    $("newCustomerName").value = "";
+    $("newCustomerPhone").value = "";
+
+    toast(result.message || "New customer saved successfully.");
+
+    $("newCustomerName").focus();
+
+  } catch (error) {
+    console.error("New customer error:", error);
+    toast(error.message || "Unable to save customer.");
   } finally {
-    try {
-      lock.releaseLock();
-    } catch (ignored) {}
+    btn.disabled = false;
+    btn.innerHTML =
+      '<i class="fa-solid fa-user-plus"></i> Save New Customer';
   }
 }
 
-function findOrderRow_(sheet, orderId) {
-  const lastRow = sheet.getLastRow();
+$("createCustomerBtn").addEventListener("click", createNewCustomer);
+$("chooseNewCustomerContactBtn").addEventListener(
+  "click",
+  chooseNewCustomerFromContacts
+);
 
-  if (lastRow < 2) return null;
+$("customerPageReset").addEventListener("click", () => {
+  $("newCustomerName").value = "";
+  $("newCustomerPhone").value = "";
+  $("newCustomerName").focus();
+});
 
-  const ids = sheet
-    .getRange(2, 1, lastRow - 1, 1)
-    .getDisplayValues();
+$("goToBillingBtn").addEventListener("click", () => {
+  resetBill();
+  openPage("billing");
+});
 
-  for (let i = 0; i < ids.length; i++) {
-    if (String(ids[i][0]).trim() === orderId) {
-      return i + 2;
-    }
-  }
-
-  return null;
-}
-
-function syncPaymentStatus_(sheet, orderId, sourceRow) {
-  const lastRow = sheet.getLastRow();
-
-  if (lastRow < 2) return;
-
-  const ids = sheet
-    .getRange(2, 1, lastRow - 1, 1)
-    .getDisplayValues();
-
-  const status = normalizePaymentStatus_(
-    sheet.getRange(sourceRow, 9).getValue()
-  );
-
-  for (let i = 0; i < ids.length; i++) {
-    if (String(ids[i][0]).trim() === orderId) {
-      sheet.getRange(i + 2, 9).setValue(status);
-    }
-  }
-
-  processOrder_(sheet, sourceRow);
-}
-
-/* =========================================================
-   CONNECTION CHECK / DIAGNOSTICS
-========================================================= */
-
-function checkSpreadsheetConnection_() {
-  const ss = getSpreadsheet_();
-  const orderSheet = getOrderSheet_();
-  const masterSheet = getMasterSheet_();
-  const customersSheet = getCustomersSheet_();
-
-  const customerHeaders = customersSheet
-    .getRange(1, 1, 1, CUSTOMER_HEADERS.length)
-    .getDisplayValues()[0];
-
-  const headersValid = CUSTOMER_HEADERS.every(
-    (header, index) =>
-      String(customerHeaders[index] || "").trim().toLowerCase() ===
-      header.toLowerCase()
-  );
-
-  return {
-    ok: true,
-    success: true,
-
-    spreadsheetName: ss.getName(),
-    spreadsheetId: ss.getId(),
-
-    ordersSheet: orderSheet.getName(),
-    ordersLastRow: orderSheet.getLastRow(),
-
-    masterSheet: masterSheet.getName(),
-    masterLastRow: masterSheet.getLastRow(),
-
-    customersSheet: customersSheet.getName(),
-    customersLastRow: customersSheet.getLastRow(),
-    customersCount: Math.max(0, customersSheet.getLastRow() - 1),
-    customersHeaders: customerHeaders,
-    customersHeadersValid: headersValid,
-
-    apiVersion: CONFIG.API_VERSION,
-
-    message: "Google Sheets connection successful. All required sheets are accessible."
-  };
-}
-
-/* =========================================================
-   MANUAL TEST FUNCTIONS
-========================================================= */
-
-/**
- * Run manually from Apps Script.
- * Checks all three required sheets and customer headers.
- */
-function testConnection() {
-  const result = checkSpreadsheetConnection_();
-
-  Logger.log(JSON.stringify(result, null, 2));
-
-  return result;
-}
-
-/**
- * Checks order grouping and dashboard totals.
- * Does not modify the sheet.
- */
-function testOrderData() {
-  const orders = getOrders_();
-  const dashboard = getDashboardData_(orders);
-
-  Logger.log("Total grouped orders: " + orders.length);
-  Logger.log(JSON.stringify(dashboard, null, 2));
-
-  return {
-    orderCount: orders.length,
-    dashboard: dashboard
-  };
-}
-
-/**
- * Manually create or repair the Customers sheet.
- * Safe to run multiple times.
- */
-function createCustomersSheetNow() {
-  const sheet = getCustomersSheet_();
-
-  SpreadsheetApp.flush();
-
-  const result = {
-    success: true,
-    sheetName: sheet.getName(),
-    spreadsheetId: getSpreadsheet_().getId(),
-    lastRow: sheet.getLastRow(),
-    headers: sheet
-      .getRange(1, 1, 1, CUSTOMER_HEADERS.length)
-      .getDisplayValues()[0],
-    message: "Customers sheet is ready."
-  };
-
-  Logger.log(JSON.stringify(result, null, 2));
-
-  return result;
-}
-
-/**
- * Tests customer retrieval.
- * Does not add or modify any customer.
- */
-function testCustomers() {
-  const customers = getCustomers_();
-
-  const result = {
-    success: true,
-    customerCount: customers.length,
-    customers: customers
-  };
-
-  Logger.log(JSON.stringify(result, null, 2));
-
-  return result;
-}.trim().toLowerCase();
+/* BILLING CART */
+function addToCart(){
+ const typed=$("productSearchInput").value.trim().toLowerCase();
  let product=selectedProduct||products.find(p=>p.item.toLowerCase()===typed);
  if(!product){toast("Select an existing product or add it to Master first.");return;}
  const qty=Number($("productQty").value),price=Number($("productPrice").value);
