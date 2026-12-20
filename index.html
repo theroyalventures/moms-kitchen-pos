@@ -801,6 +801,15 @@ tbody tr:hover {
         </div>
       </div>
 
+      <button
+  type="button"
+  class="btn btn-light"
+  id="chooseNewCustomerContactBtn"
+  style="margin-top:14px;width:100%;height:43px"
+>
+  <i class="fa-solid fa-address-book"></i> Choose from Contacts
+</button>
+
       <div class="divider-title">SAVE CUSTOMER</div>
 
       <p class="small muted">
@@ -1303,6 +1312,88 @@ $("saveCustomerBtn").addEventListener("click",saveCustomer);
 
 /* NEW CUSTOMER PAGE */
 
+/* CONTACT PICKER - NEW CUSTOMER */
+async function chooseNewCustomerFromContacts() {
+
+  if (
+    !window.isSecureContext ||
+    !("contacts" in navigator) ||
+    typeof navigator.contacts.select !== "function"
+  ) {
+    toast(
+      "Contact Picker is not supported on this device/browser. Please enter details manually."
+    );
+    return;
+  }
+
+  try {
+
+    const selectedContacts = await navigator.contacts.select(
+      ["name", "tel"],
+      { multiple: false }
+    );
+
+    if (!selectedContacts || selectedContacts.length === 0) {
+      return;
+    }
+
+    const contact = selectedContacts[0] || {};
+
+    const name = Array.isArray(contact.name)
+      ? (contact.name.find(value => String(value).trim()) || "")
+      : "";
+
+    const rawPhone = Array.isArray(contact.tel)
+      ? (contact.tel.find(value => String(value).trim()) || "")
+      : "";
+
+    let phone = String(rawPhone).replace(/\D/g, "");
+
+    // Remove Indian country code
+    if (phone.startsWith("0091") && phone.length === 14) {
+      phone = phone.slice(4);
+    } else if (phone.startsWith("91") && phone.length === 12) {
+      phone = phone.slice(2);
+    }
+
+    $("newCustomerName").value = String(name).trim();
+    $("newCustomerPhone").value = phone;
+
+    $("newCustomerName").dispatchEvent(
+      new Event("input", { bubbles: true })
+    );
+
+    $("newCustomerPhone").dispatchEvent(
+      new Event("input", { bubbles: true })
+    );
+
+    if (!phone) {
+      toast(
+        "Contact selected. No phone number was found; please enter it manually."
+      );
+
+      $("newCustomerPhone").focus();
+      return;
+    }
+
+    toast(
+      "Contact details added. Please verify them before saving."
+    );
+
+  } catch (error) {
+
+    if (error && error.name === "AbortError") {
+      return;
+    }
+
+    console.error("New Customer Contact Picker Error:", error);
+
+    toast(
+      "Unable to read this contact. Please enter details manually."
+    );
+  }
+}
+
 async function createNewCustomer() {
   const name = $("newCustomerName").value.trim();
   const phone = $("newCustomerPhone").value.replace(/\D/g, "");
@@ -1383,6 +1474,10 @@ async function createNewCustomer() {
 }
 
 $("createCustomerBtn").addEventListener("click", createNewCustomer);
+$("chooseNewCustomerContactBtn").addEventListener(
+  "click",
+  chooseNewCustomerFromContacts
+);
 
 $("customerPageReset").addEventListener("click", () => {
   $("newCustomerName").value = "";
