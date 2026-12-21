@@ -648,6 +648,66 @@ tbody tr:hover {
   background: rgba(3, 8, 18, .78);
 }
 
+
+/* Quick Actions — single-card touch slider */
+.quick-actions {
+  display: flex !important;
+  width: 100%;
+  gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 3px 1px 8px;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+.quick-actions::-webkit-scrollbar { display: none; }
+.quick-action {
+  box-sizing: border-box;
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  min-height: 82px;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  cursor: grab;
+  transition: transform .18s ease, background .18s ease, border-color .18s ease;
+}
+.quick-action:active { transform: scale(.985); cursor: grabbing; }
+.quick-action:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
+.quick-action-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 0 0;
+}
+.quick-action-dot {
+  width: 7px;
+  height: 7px;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: #64748b;
+  opacity: .55;
+  cursor: pointer;
+  transition: width .2s ease, opacity .2s ease, background .2s ease;
+}
+.quick-action-dot.active {
+  width: 20px;
+  border-radius: 8px;
+  background: var(--yellow, #d5ad55);
+  opacity: 1;
+}
+@media (max-width: 520px) {
+  .quick-actions { margin-right: 0; }
+  .quick-action { min-height: 76px; padding: 12px; gap: 10px; }
+  .quick-action i { font-size: 18px; }
+  .quick-action strong { font-size: 11px; }
+  .quick-action small { font-size: 9px; }
+}
 </style>
 </head>
 
@@ -677,7 +737,7 @@ tbody tr:hover {
 <header class="topbar">
  <div class="top-left">
   <button class="menu-btn" id="menuBtn"><i class="fa-solid fa-bars"></i></button>
-  <div><div class="page-title" id="topTitle">Dashboard</div><div class="page-subtitle">The Mom's Kitchen _ POS System</div></div>
+  <div><div class="page-title" id="topTitle">Dashboard</div><div class="page-subtitle">The Mom's Kitchen · POS System</div></div>
  </div>
  <div class="top-right">
   <div class="date-chip"><i class="fa-regular fa-calendar"></i> <span id="todayDate"></span></div>
@@ -689,7 +749,7 @@ tbody tr:hover {
 
 <section class="page active" id="page-dashboard">
  <div class="welcome">
-  <div><h2>Have A Good day! Welcome back 👋</h2><p>Your kitchen's daily operations, sales and orders at a glance.</p></div>
+  <div><h2>Have A Good day! <👋></h2><p>Your kitchen's daily operations, sales and orders at a glance.</p></div>
   <div class="welcome-mark"><i class="fa-solid fa-bowl-food"></i></div>
  </div>
  <div class="toolbar" style="justify-content:space-between;margin:0 0 16px">
@@ -703,7 +763,7 @@ tbody tr:hover {
   <div class="card stat-card" data-report-filter="Un-Paid"><div class="stat-top"><span class="stat-label">PAYMENT DUE</span><span class="stat-icon icon-red"><i class="fa-solid fa-clock"></i></span></div><div class="stat-value" id="statDue">₹0</div><div class="stat-note">Un-Paid orders for selected date · Click to view</div></div>
  </div>
  <div class="card panel">
-  <div class="panel-head"><h3>Quick Actions</h3><span>Shortcuts</span></div>
+  <div class="panel-head"><h3>Quick Actions</h3><span><i class="fa-solid fa-arrows-left-right"></i> Swipe to explore</span></div>
   <div class="quick-actions">
    <button class="quick-action" data-go="billing"><i class="fa-solid fa-plus-circle"></i><span><strong>New Billing</strong><small>Create an order</small></span></button>
    <button class="quick-action" data-go="customers"><i class="fa-solid fa-user-plus"></i><span><strong>New Customer</strong><small>Add previous customer</small></span></button>
@@ -711,6 +771,7 @@ tbody tr:hover {
    <button class="quick-action" data-go="products"><i class="fa-solid fa-box"></i><span><strong>Products</strong><small>Manage catalogue</small></span></button>
    <button class="quick-action" data-go="reports"><i class="fa-solid fa-chart-line"></i><span><strong>Reports</strong><small>Sales overview</small></span></button>
   </div>
+  <div class="quick-action-dots" id="quickActionDots" aria-label="Quick Actions slide position"></div>
  </div>
  <div class="card panel">
   <div class="panel-head"><h3>Orders for Selected Date</h3><button class="action-link" data-go="orders">View all <i class="fa-solid fa-arrow-right"></i></button></div>
@@ -1801,6 +1862,36 @@ $("reportPreset").addEventListener("change",()=>{
 $("reportStartDate").addEventListener("change",()=>{reportStart=$("reportStartDate").value;$("reportPreset").value="custom";if(reportEnd&&reportStart>reportEnd){reportEnd=reportStart;$("reportEndDate").value=reportEnd;}renderReports();});
 $("reportEndDate").addEventListener("change",()=>{reportEnd=$("reportEndDate").value;$("reportPreset").value="custom";if(reportStart&&reportEnd<reportStart){reportStart=reportEnd;$("reportStartDate").value=reportStart;}renderReports();});
 $("refreshBtn").addEventListener("click",()=>loadData(true));
+
+/* QUICK ACTIONS — one card visible; swipe or tap dots to move */
+(function initQuickActionSlider(){
+ const track=document.querySelector(".quick-actions");
+ const dotsWrap=document.getElementById("quickActionDots");
+ if(!track||!dotsWrap)return;
+ const cards=[...track.querySelectorAll(".quick-action")];
+ if(!cards.length)return;
+ dotsWrap.innerHTML=cards.map((_,i)=>`<button type="button" class="quick-action-dot${i===0?" active":""}" aria-label="Show Quick Action ${i+1}" aria-current="${i===0?"true":"false"}"></button>`).join("");
+ const dots=[...dotsWrap.querySelectorAll(".quick-action-dot")];
+ let active=0,scrollTimer;
+ function setActive(index){
+  active=Math.max(0,Math.min(cards.length-1,index));
+  dots.forEach((dot,i)=>{dot.classList.toggle("active",i===active);dot.setAttribute("aria-current",i===active?"true":"false");});
+ }
+ function goTo(index){
+  const next=Math.max(0,Math.min(cards.length-1,index));
+  track.scrollTo({left:next*track.clientWidth,behavior:"smooth"});
+  setActive(next);
+ }
+ dots.forEach((dot,i)=>dot.addEventListener("click",()=>goTo(i)));
+ track.addEventListener("scroll",()=>{
+  clearTimeout(scrollTimer);
+  scrollTimer=setTimeout(()=>{
+   const nearest=Math.round(track.scrollLeft/Math.max(1,track.clientWidth));
+   setActive(nearest);
+  },60);
+ },{passive:true});
+ window.addEventListener("resize",()=>goTo(active));
+})();
 
 /* START */
 $("todayDate").textContent=new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
