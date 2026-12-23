@@ -22,7 +22,7 @@ button,input,select{font:inherit}
 button{cursor:pointer}
 .app{display:flex;min-height:100vh}
 .sidebar{width:250px;background:var(--dark);color:#fff;position:fixed;inset:0 auto 0 0;z-index:50;display:flex;flex-direction:column;padding:24px 16px;transition:.25s}
-.brand{display:flex;align-items:center;gap:12px;padding:4px 8px 30px}
+.brand{display:flex;align-items:center;gap:12px;padding:4px 8px 30px;cursor:pointer}.brand:hover .brand-icon{transform:translateY(-1px);box-shadow:0 4px 12px #0003}.brand-icon{transition:.2s}.profile{cursor:pointer;transition:.2s}.profile:hover{transform:scale(1.06);box-shadow:0 3px 10px #0002}
 .brand-icon{width:45px;height:45px;border-radius:14px;background:var(--yellow);color:var(--dark);display:grid;place-items:center;font-size:21px}
 .brand-name{font-size:13px;font-weight:800;letter-spacing:.3px}
 .brand-sub{font-size:10px;color:#aaa5b5;margin-top:4px}
@@ -755,7 +755,7 @@ tbody tr:hover {
 <body>
 <div class="app">
 <aside class="sidebar" id="sidebar">
- <div class="brand">
+ <div class="brand" data-go="dashboard" role="button" tabindex="0" aria-label="Go to Dashboard" title="Go to Dashboard">
   <div class="brand-icon"><i class="fa-solid fa-utensils"></i></div>
   <div><div class="brand-name">THE MOM'S KITCHEN</div><div class="brand-sub">SMART POS & MANAGEMENT</div></div>
  </div>
@@ -782,7 +782,7 @@ tbody tr:hover {
  </div>
  <div class="top-right">
   <div class="date-chip"><i class="fa-regular fa-calendar"></i> <span id="todayDate"></span></div>
-  <div class="profile">TMK</div>
+  <div class="profile" data-go="dashboard" role="button" tabindex="0" aria-label="Go to Dashboard" title="Go to Dashboard">TMK</div>
  </div>
 </header>
 
@@ -1145,6 +1145,9 @@ function openPage(page){
  if(page==="reports")renderReports();
  if(page==="billing")renderCart();
 }
+document.addEventListener("keydown",event=>{
+ if((event.key==="Enter"||event.key===" ")&&event.target.closest("[data-go=\"dashboard\"]")){event.preventDefault();openPage("dashboard");}
+});
 document.addEventListener("click",event=>{
  const nav=event.target.closest(".nav-item[data-page]");
  if(nav){openPage(nav.dataset.page);return;}
