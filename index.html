@@ -709,11 +709,6 @@ tbody tr:hover {
   .quick-action small { font-size: 9px; }
 }
 
-/* ORDER TABLE ACTION ALIGNMENT */
-.order-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:250px}
-.order-actions .btn,.order-actions .wa-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;min-height:34px;padding:8px 11px;margin:0}
-.order-actions .payment-btn{white-space:nowrap;margin:0}
-@media(max-width:760px){.order-actions{min-width:230px;gap:6px}.order-actions .btn,.order-actions .wa-btn{padding:7px 9px}}
 /* ORDER DETAILS MODAL */
 .order-id-trigger{
  border:0;background:transparent;color:var(--yellow);font:inherit;font-weight:800;
@@ -1272,7 +1267,7 @@ function renderDashboard(){
  const sales=selected.reduce((s,o)=>s+o.total,0),paid=selected.filter(o=>o.paymentStatus.toLowerCase()==="paid").reduce((s,o)=>s+o.total,0),due=selected.filter(o=>o.paymentStatus.toLowerCase()!=="paid").reduce((s,o)=>s+o.total,0);
  $("statSales").textContent=money(sales);$("statOrders").textContent=selected.length;$("statPaid").textContent=money(paid);$("statDue").textContent=money(due);
  const recent=selected.slice(0,6);
- $("recentOrders").innerHTML=recent.map(o=>`<tr><td><button type="button" class="order-id-trigger" data-order-detail="${escapeHTML(o.orderId)}" title="View full order details">${escapeHTML(o.orderId)}</button></td><td><span class="customer-name">${escapeHTML(o.name)}</span></td><td><strong>${money(o.total)}</strong></td><td>${statusPill(o.paymentStatus)}</td></tr>`).join("");
+ $("recentOrders").innerHTML=recent.map(o=>`<tr><td><span class="order-id">${escapeHTML(o.orderId)}</span></td><td><span class="customer-name">${escapeHTML(o.name)}</span></td><td><strong>${money(o.total)}</strong></td><td>${statusPill(o.paymentStatus)}</td></tr>`).join("");
  $("recentEmpty").style.display=recent.length?"none":"block";
  const d=parseDate(dashboardSelectedDate);document.querySelector(".welcome p").textContent="Business summary for "+(d?d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):dashboardSelectedDate)+".";
 }
@@ -1813,12 +1808,12 @@ function renderOrders(source=orders){
   <td>${formatDate(o.timestamp)}</td>
   <td><span class="customer-name">${escapeHTML(o.name)}</span></td>
   <td>${escapeHTML(o.phone)}</td>
-  <td>${new Set(o.items.map(i=>String(i.item||"").trim().toLowerCase()).filter(Boolean)).size}</td>
+  <td>${o.items.reduce((s,i)=>s+i.qty,0)||o.items.length}</td>
   <td><strong>${money(o.total)}</strong></td>
   <td>${statusPill(o.paymentStatus)}</td>
-  <td><div class="order-actions">${o.paymentStatus.toLowerCase()==="paid"?'<span class="muted small">Completed</span>':`<button class="payment-btn" data-paid="${escapeHTML(o.orderId)}">Mark Paid</button>`}
-  <button class="btn btn-light" data-add-items="${escapeHTML(o.orderId)}" title="Add items to this order"><i class="fa-solid fa-plus"></i><span>Add Items</span></button>
-  <button class="wa-btn" data-wa="${escapeHTML(o.orderId)}" title="Share invoice"><i class="fa-brands fa-whatsapp"></i><span>WhatsApp</span></button></div></td>
+  <td>${o.paymentStatus.toLowerCase()==="paid"?'<span class="muted small">Completed</span>':`<button class="payment-btn" data-paid="${escapeHTML(o.orderId)}">Mark Paid</button>`}
+  <button class="btn btn-light" style="padding:8px 9px" data-add-items="${escapeHTML(o.orderId)}" title="Add items to this order"><i class="fa-solid fa-plus"></i> Add Items</button>
+  <button class="wa-btn" data-wa="${escapeHTML(o.orderId)}" title="Share invoice"><i class="fa-brands fa-whatsapp"></i><span>Share</span></button></td>
  </tr>`).join("");
  $("ordersEmpty").style.display=filtered.length?"none":"block";
 }
@@ -1916,10 +1911,6 @@ async function markPaid(orderId,button){
   if(button){button.disabled=false;button.textContent=oldText;}
  }finally{isUpdatingPayment=false;}
 }
-$("recentOrders").addEventListener("click",event=>{
- const detail=event.target.closest("[data-order-detail]");
- if(detail)openOrderDetails(detail.dataset.orderDetail);
-});
 $("ordersTable").addEventListener("click",event=>{
  const detail=event.target.closest("[data-order-detail]");
  if(detail){openOrderDetails(detail.dataset.orderDetail);return;}
@@ -2009,4 +2000,26 @@ $("refreshBtn").addEventListener("click",()=>loadData(true));
  }
  function goTo(index){
   const next=Math.max(0,Math.min(cards.length-1,index));
-  track.scrollTo({left:next*track.clientW
+  track.scrollTo({left:next*track.clientWidth,behavior:"smooth"});
+  setActive(next);
+ }
+ dots.forEach((dot,i)=>dot.addEventListener("click",()=>goTo(i)));
+ track.addEventListener("scroll",()=>{
+  clearTimeout(scrollTimer);
+  scrollTimer=setTimeout(()=>{
+   const nearest=Math.round(track.scrollLeft/Math.max(1,track.clientWidth));
+   setActive(nearest);
+  },60);
+ },{passive:true});
+ window.addEventListener("resize",()=>goTo(active));
+})();
+
+/* START */
+$("todayDate").textContent=new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+dashboardSelectedDate=todayString();reportStart=todayString().slice(0,8)+"01";reportEnd=todayString();
+$("reportPreset").value="month";$("reportStartDate").value=reportStart;$("reportEndDate").value=reportEnd;
+renderCart();
+loadData(false).then(startAutoRefresh);
+</script>
+</body>
+</html>
