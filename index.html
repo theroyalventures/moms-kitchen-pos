@@ -836,6 +836,12 @@ tbody tr:hover {
 #page-daily-update .daily-message-card .daily-share-row small{color:#C0CAD8!important}
 #page-daily-update .daily-message-card .empty{color:#C0CAD8!important}
 
+
+#page-daily-update #dailyFoodImages{display:block;width:100%;margin-top:7px;padding:10px;background:#202D43!important;color:#fff!important;border:1px solid #52627A!important;border-radius:9px}
+#page-daily-update .daily-image-help{display:block;color:#C0CAD8!important;font-size:10px;line-height:1.5;margin-top:7px}
+#page-daily-update .daily-image-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+#page-daily-update .daily-image-preview img{width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid #52627A}
+
 </style>
 </head>
 
@@ -1089,6 +1095,7 @@ tbody tr:hover {
   <div class="card daily-message-card">
    <div class="daily-step"><span>3</span><div><strong>Preview & Share</strong><small>Each customer gets a separate WhatsApp link with their own name.</small></div></div>
    <div class="field"><label>Update Date</label><input type="date" id="dailyUpdateDate"></div>
+   <div class="field" style="margin-top:14px"><label>Food Images (attach photos)</label><input type="file" id="dailyFoodImages" accept="image/*" multiple><small class="daily-image-help">Select photos of today's available food. The same photos will be attached when sharing with each customer.</small><div id="dailyImagePreview" class="daily-image-preview"></div></div>
    <div class="field" style="margin-top:14px"><label>Message (you can edit this)</label><textarea id="dailyUpdateMessage" rows="7" placeholder="Add a short note for customers..."></textarea></div>
    <div class="daily-preview"><div class="daily-preview-head"><strong>MESSAGE PREVIEW</strong><span id="dailyPreviewCustomer">Hi Customer 👋</span></div><div id="dailyMessagePreview">Select food items to build today's update.</div></div>
    <div class="daily-share-note"><i class="fa-solid fa-circle-info"></i> Share opens WhatsApp with a ready-to-send message. You can review and send it manually to each customer.</div>
@@ -2083,7 +2090,7 @@ function shareOrderReady(orderId){
 
 
 /* DAILY FOOD UPDATE — personalised WhatsApp links for saved customers */
-let dailySelectedFoods=new Set(),dailySelectedCustomers=new Set();
+let dailySelectedFoods=new Set(),dailySelectedCustomers=new Set(),dailyFoodImageFiles=[];
 function renderDailyFoodUpdate(){
  if(!$('dailyFoodList'))return;
  const foodQuery=($('dailyFoodSearch').value||'').trim().toLowerCase();
@@ -2150,11 +2157,27 @@ $('dailyUpdateDate').addEventListener('change',renderDailyShareList);
 $('dailyRefreshCustomers').addEventListener('click',async()=>{
  const ok=await loadData(true);if(ok){dailySelectedCustomers.clear();renderDailyFoodUpdate();}
 });
-$('dailyShareList').addEventListener('click',event=>{
+$('dailyFoodImages').addEventListener('change',event=>{
+ dailyFoodImageFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('image/'));
+ $('dailyImagePreview').innerHTML=dailyFoodImageFiles.map(file=>`<img src="${URL.createObjectURL(file)}" alt="Selected food image" title="${escapeHTML(file.name)}">`).join('');
+});
+$('dailyShareList').addEventListener('click',async event=>{
  const button=event.target.closest('[data-daily-share]');if(!button)return;
  const customer=customers.find(c=>(c.customerId||c.phone)===button.dataset.dailyShare);if(!customer)return;
- const link=dailyCustomerLink(customer);if(!link)return toast('Customer phone number is missing.');
- window.open(link,'_blank','noopener');
+ if(!customer.phone)return toast('Customer phone number is missing.');
+ const message=makeDailyUpdateMessage(customer);
+ if(dailyFoodImageFiles.length){
+  try{
+   if(navigator.share&&navigator.canShare){
+    const files=dailyFoodImageFiles.map((file,index)=>new File([file],file.name||`food-photo-${index+1}.jpg`,{type:file.type||'image/jpeg'}));
+    const shareData={title:"The Mom's Kitchen – Today's Food",text:message,files};
+    if(navigator.canShare({files})) { await navigator.share(shareData); return; }
+   }
+  }catch(error){if(error&&error.name==='AbortError')return;console.warn('Image sharing unavailable:',error);}
+  toast('This browser cannot attach images through its share menu. Open on Android Chrome or a supported mobile browser to share photos with WhatsApp.');
+  return;
+ }
+ const link=dailyCustomerLink(customer);if(link)window.open(link,'_blank','noopener');
 });
 
 /* PRODUCTS */
