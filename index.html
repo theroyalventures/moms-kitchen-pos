@@ -757,6 +757,85 @@ tbody tr:hover {
  .order-detail-total strong{font-size:19px}
 }
 
+
+/* Daily Food Update */
+.daily-update-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.85fr);gap:18px;align-items:start}
+/* Explicit contrast overrides for the dark premium theme */
+#page-daily-update .section-title{color:#F5F7FB!important}
+#page-daily-update .daily-step strong{color:#F5F7FB!important}
+#page-daily-update .daily-step small{color:#AAB4C5!important}
+#page-daily-update .daily-choice{background:#202D43!important;border-color:#3B4961!important;color:#F2F4F8!important}
+#page-daily-update .daily-choice span,
+#page-daily-update .daily-choice strong{color:#F2F4F8!important}
+#page-daily-update .daily-choice small{color:#AAB4C5!important}
+#page-daily-update .daily-choice:has(input:checked){background:#493C1D!important;border-color:#FECD50!important}
+#page-daily-update .daily-preview{background:#17243B!important;border-color:#7B6738!important;color:#F2F4F8!important}
+#page-daily-update .daily-preview-head{color:#AAB4C5!important}
+#page-daily-update .daily-preview-head strong{color:#FECD50!important}
+#page-daily-update #dailyMessagePreview{color:#F2F4F8!important}
+#page-daily-update .daily-share-summary{color:#DCE3ED!important}
+#page-daily-update .daily-share-summary strong{color:#FECD50!important}
+#page-daily-update .daily-share-row{background:#17243B!important;border-color:#3B4961!important;color:#F2F4F8!important}
+#page-daily-update .daily-share-row strong{color:#F5F7FB!important}
+#page-daily-update .daily-share-row small{color:#AAB4C5!important}
+#page-daily-update .daily-share-note{color:#AAB4C5!important}
+#page-daily-update .empty{color:#AAB4C5!important}
+.daily-update-layout .form-card{padding:20px}
+.daily-step{display:flex;align-items:center;gap:11px;margin-bottom:15px}
+.daily-step>span{width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:grid;place-items:center;background:var(--yellow);color:var(--dark);font-weight:900;font-size:13px}
+.daily-step strong{display:block;font-size:13px;color:var(--dark)}
+.daily-step small{display:block;color:var(--muted);font-size:10px;margin-top:4px;line-height:1.5}
+.daily-food-toolbar{margin-bottom:10px}
+.daily-food-list,.daily-customer-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:260px;overflow:auto;padding:2px}
+.daily-choice{display:flex;align-items:center;gap:9px;padding:11px;border:1px solid var(--border);border-radius:10px;background:#fff;cursor:pointer;min-width:0}
+.daily-choice:has(input:checked){border-color:#d7a72f;background:#fff9e8}
+.daily-choice input{accent-color:#d7a72f;width:16px;height:16px;flex:0 0 auto}
+.daily-choice span{font-size:11px;font-weight:650;min-width:0;overflow-wrap:anywhere}
+.daily-customer-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 12px}
+.daily-customer-tools .btn{min-height:38px}
+.daily-customer-search{margin-bottom:10px}
+.daily-customer-list{grid-template-columns:1fr;max-height:300px}
+.daily-customer-choice{justify-content:space-between}
+.daily-customer-choice span{display:flex;flex-direction:column;gap:3px}
+.daily-customer-choice small{font-size:10px;color:var(--muted);font-weight:400}
+.daily-message-card{padding:20px}
+.daily-message-card .field input,.daily-message-card .field textarea{width:100%;border:1px solid var(--border);border-radius:10px;padding:11px;font:inherit;font-size:12px;background:#fff;color:var(--text)}
+.daily-message-card textarea{resize:vertical;line-height:1.6}
+.daily-preview{margin-top:16px;padding:14px;border:1px dashed #d7bd79;border-radius:12px;background:#fffcf3}
+.daily-preview-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:10px;color:var(--muted)}
+.daily-preview-head strong{color:var(--dark);letter-spacing:.06em}
+#dailyMessagePreview{font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.daily-share-note{font-size:10px;color:var(--muted);line-height:1.6;margin:14px 0}
+.daily-share-summary{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--border);font-size:11px}
+.daily-share-summary strong{font-size:15px}
+.daily-share-list{display:grid;gap:8px;max-height:360px;overflow:auto}
+.daily-share-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--border);border-radius:10px}
+.daily-share-row strong{display:block;font-size:11px}
+.daily-share-row small{display:block;font-size:10px;color:var(--muted);margin-top:3px}
+.daily-share-row .wa-btn{flex:0 0 auto;min-height:34px;padding:7px 11px}
+@media(max-width:900px){.daily-update-layout{grid-template-columns:1fr}}
+@media(max-width:520px){.daily-food-list{grid-template-columns:1fr}.daily-update-layout .form-card,.daily-message-card{padding:15px}.daily-share-row{align-items:flex-start}.daily-share-row .wa-btn{font-size:10px}}
+/* Strong contrast fix: Preview & Share card and all its contents */
+#page-daily-update .daily-message-card{background:#111C2E!important;border:1px solid #34445D!important;color:#F2F4F8!important}
+#page-daily-update .daily-message-card .daily-step strong{color:#FFFFFF!important}
+#page-daily-update .daily-message-card .daily-step small{color:#C0CAD8!important}
+#page-daily-update .daily-message-card .field label{display:block;color:#E7ECF4!important;font-weight:700!important}
+#page-daily-update .daily-message-card .field input,
+#page-daily-update .daily-message-card .field textarea{background:#202D43!important;color:#FFFFFF!important;border:1px solid #52627A!important;caret-color:#FFFFFF}
+#page-daily-update .daily-message-card .field input::placeholder,
+#page-daily-update .daily-message-card .field textarea::placeholder{color:#AAB4C5!important;opacity:1}
+#page-daily-update .daily-message-card .daily-preview{background:#202D43!important;border:1px solid #A17D2B!important;color:#FFFFFF!important}
+#page-daily-update .daily-message-card .daily-preview-head{color:#D5DDEA!important}
+#page-daily-update .daily-message-card .daily-preview-head strong{color:#FFCF58!important}
+#page-daily-update .daily-message-card #dailyMessagePreview{color:#FFFFFF!important}
+#page-daily-update .daily-message-card .daily-share-note{color:#C0CAD8!important}
+#page-daily-update .daily-message-card .daily-share-summary{color:#E7ECF4!important;border-top-color:#52627A!important}
+#page-daily-update .daily-message-card .daily-share-summary strong{color:#FFCF58!important}
+#page-daily-update .daily-message-card .daily-share-row{background:#202D43!important;border:1px solid #52627A!important;color:#FFFFFF!important}
+#page-daily-update .daily-message-card .daily-share-row strong{color:#FFFFFF!important}
+#page-daily-update .daily-message-card .daily-share-row small{color:#C0CAD8!important}
+#page-daily-update .daily-message-card .empty{color:#C0CAD8!important}
+
 </style>
 </head>
 
@@ -772,6 +851,7 @@ tbody tr:hover {
  <div class="nav-item" data-page="billing"><i class="fa-solid fa-cash-register"></i> New Billing</div>
  <div class="nav-item" data-page="customers"><i class="fa-solid fa-user-plus"></i> New Customer</div>
  <div class="nav-item" data-page="orders"><i class="fa-solid fa-receipt"></i> Orders</div>
+ <div class="nav-item" data-page="daily-update"><i class="fa-solid fa-bullhorn"></i> Daily Food Update</div>
  <div class="nav-label">MANAGEMENT</div>
  <div class="nav-item" data-page="products"><i class="fa-solid fa-box-open"></i> Products</div>
  <div class="nav-item" data-page="reports"><i class="fa-solid fa-chart-column"></i> Reports</div>
@@ -987,6 +1067,37 @@ tbody tr:hover {
 
 
 
+<section class="page" id="page-daily-update">
+ <div class="section-head">
+  <div><div class="section-title">Daily Food Update</div><div class="section-desc">Select today's available food, choose customers and share a personalised WhatsApp message with each customer.</div></div>
+  <button class="btn btn-light" type="button" id="dailyRefreshCustomers"><i class="fa-solid fa-rotate"></i> Sync Customers</button>
+ </div>
+ <div class="daily-update-layout">
+  <div class="card form-card">
+   <div class="daily-step"><span>1</span><div><strong>Select Available Food</strong><small>Choose all items available today from your Products / Master list.</small></div></div>
+   <div class="toolbar daily-food-toolbar"><div class="search-box"><i class="fa-solid fa-search"></i><input id="dailyFoodSearch" placeholder="Search food items..."></div><span class="pill paid" id="dailyFoodCount">0 selected</span></div>
+   <div class="daily-food-list" id="dailyFoodList"><div class="empty">Syncing products...</div></div>
+   <div class="daily-step" style="margin-top:24px"><span>2</span><div><strong>Select Customers</strong><small>Use ALL CUSTOMERS or select individual customers.</small></div></div>
+   <div class="daily-customer-tools">
+    <button type="button" class="btn btn-primary" id="dailyAllCustomers"><i class="fa-solid fa-users"></i> ALL CUSTOMERS</button>
+    <button type="button" class="btn btn-light" id="dailyClearCustomers">Clear Selection</button>
+    <span class="pill" id="dailyCustomerCount">0 selected</span>
+   </div>
+   <div class="search-box daily-customer-search"><i class="fa-solid fa-search"></i><input id="dailyCustomerSearch" placeholder="Search customer name or mobile..."></div>
+   <div class="daily-customer-list" id="dailyCustomerList"><div class="empty">Customer list will appear here after sync.</div></div>
+  </div>
+  <div class="card daily-message-card">
+   <div class="daily-step"><span>3</span><div><strong>Preview & Share</strong><small>Each customer gets a separate WhatsApp link with their own name.</small></div></div>
+   <div class="field"><label>Update Date</label><input type="date" id="dailyUpdateDate"></div>
+   <div class="field" style="margin-top:14px"><label>Message (you can edit this)</label><textarea id="dailyUpdateMessage" rows="7" placeholder="Add a short note for customers..."></textarea></div>
+   <div class="daily-preview"><div class="daily-preview-head"><strong>MESSAGE PREVIEW</strong><span id="dailyPreviewCustomer">Hi Customer 👋</span></div><div id="dailyMessagePreview">Select food items to build today's update.</div></div>
+   <div class="daily-share-note"><i class="fa-solid fa-circle-info"></i> Share opens WhatsApp with a ready-to-send message. You can review and send it manually to each customer.</div>
+   <div class="daily-share-summary"><span>Customers ready to share</span><strong id="dailyReadyCount">0</strong></div>
+   <div class="daily-share-list" id="dailyShareList"><div class="empty">Select food and customers to generate individual WhatsApp links.</div></div>
+  </div>
+ </div>
+</section>
+
 <section class="page" id="page-orders">
  <div class="section-head">
   <div><div class="section-title">Order Management</div><div class="section-desc" id="orderPageDesc">View and manage customer orders.</div></div>
@@ -1136,7 +1247,7 @@ async function api(action,extra={}){
 }
 
 /* NAVIGATION */
-const pageTitles = {  dashboard: "Dashboard",  billing: "New Billing",  customers: "New Customer",  orders: "Orders",  products: "Products",  reports: "Reports"};
+const pageTitles = {  dashboard: "Dashboard",  billing: "New Billing",  customers: "New Customer",  orders: "Orders",  "daily-update": "Daily Food Update", products: "Products",  reports: "Reports"};
 
 function openPage(page){
  const target=$("page-"+page);if(!target)return;
@@ -1149,6 +1260,7 @@ function openPage(page){
  closeSidebar();
  window.scrollTo({top:0,behavior:"instant"});
  if(page==="orders")renderOrders();
+ if(page==="daily-update")renderDailyFoodUpdate();
  if(page==="products")renderProducts();
  if(page==="reports")renderReports();
  if(page==="billing")renderCart();
@@ -1969,6 +2081,82 @@ function shareOrderReady(orderId){
  window.open("https://wa.me/"+number+"?text="+encodeURIComponent(message),"_blank");
 }
 
+
+/* DAILY FOOD UPDATE — personalised WhatsApp links for saved customers */
+let dailySelectedFoods=new Set(),dailySelectedCustomers=new Set();
+function renderDailyFoodUpdate(){
+ if(!$('dailyFoodList'))return;
+ const foodQuery=($('dailyFoodSearch').value||'').trim().toLowerCase();
+ const foodItems=products.filter(p=>p.item&&String(p.category||'').trim().toLowerCase()==='food'&&p.item.toLowerCase().includes(foodQuery));
+ $('dailyFoodList').innerHTML=foodItems.length?foodItems.map((p)=>{
+  const key=p.item.trim();const checked=dailySelectedFoods.has(key)?'checked':'';
+  return `<label class="daily-choice"><input type="checkbox" data-daily-food="${escapeHTML(key)}" ${checked}><span>${escapeHTML(key)}</span></label>`;
+ }).join(''):'<div class="empty">No matching products found. Add items in Products first.</div>';
+ $('dailyFoodCount').textContent=dailySelectedFoods.size+' selected';
+ const customerQuery=($('dailyCustomerSearch').value||'').trim().toLowerCase();
+ const filteredCustomers=customers.filter(c=>c.name.toLowerCase().includes(customerQuery)||c.phone.includes(customerQuery));
+ $('dailyCustomerList').innerHTML=filteredCustomers.length?filteredCustomers.map(c=>{
+  const key=c.customerId||c.phone;const checked=dailySelectedCustomers.has(key)?'checked':'';
+  return `<label class="daily-choice daily-customer-choice"><input type="checkbox" data-daily-customer="${escapeHTML(key)}" ${checked}><span><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone||'No phone')}</small></span></label>`;
+ }).join(''):'<div class="empty">No saved customers found. Sync or add customers first.</div>';
+ $('dailyCustomerCount').textContent=dailySelectedCustomers.size+' selected';
+ renderDailyShareList();
+}
+function dailyFoodText(){return [...dailySelectedFoods].map(x=>'• '+x).join('\n');}
+function makeDailyUpdateMessage(customer){
+ const date=$('dailyUpdateDate').value;
+ const dateLabel=date?new Date(date+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'Today';
+ const foods=dailyFoodText();
+ const custom=($('dailyUpdateMessage').value||'').trim();
+ return `Hi ${customer.name||'there'} 👋,\n\nToday's available food at *The Mom's Kitchen* (${dateLabel}):\n${foods}${custom?'\n\n'+custom:''}\n\nWould you like to place an order? Reply to this message and we'll be happy to help.\n\n— Team The Mom's Kitchen`;
+}
+function dailyCustomerLink(customer){
+ const phone=String(customer.phone||'').replace(/\D/g,'');
+ const number=phone.length===10?'91'+phone:phone;
+ return number?'https://wa.me/'+number+'?text='+encodeURIComponent(makeDailyUpdateMessage(customer)):'';
+}
+function renderDailyShareList(){
+ if(!$('dailyShareList'))return;
+ const selected=customers.filter(c=>dailySelectedCustomers.has(c.customerId||c.phone));
+ $('dailyReadyCount').textContent=selected.length;
+ $('dailyPreviewCustomer').textContent=selected.length?'Hi '+(selected[0].name||'Customer')+' 👋':'Hi Customer 👋';
+ const previewCustomer=selected[0]||{name:'Customer',phone:''};
+ $('dailyMessagePreview').textContent=dailySelectedFoods.size?makeDailyUpdateMessage(previewCustomer):"Select food items to build today\'s update.";
+ if(!dailySelectedFoods.size||!selected.length){$('dailyShareList').innerHTML='<div class="empty">Select at least one food item and one customer to generate individual WhatsApp links.</div>';return;}
+ $('dailyShareList').innerHTML=selected.map(c=>{
+  const key=c.customerId||c.phone;const link=dailyCustomerLink(c);
+  return `<div class="daily-share-row"><div><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone||'Phone missing')}</small></div>${link?`<button type="button" class="wa-btn" data-daily-share="${escapeHTML(key)}"><i class="fa-brands fa-whatsapp"></i> Share</button>`:'<span class="small muted">No phone</span>'}</div>`;
+ }).join('');
+}
+$('dailyFoodList').addEventListener('change',event=>{
+ const input=event.target.closest('[data-daily-food]');if(!input)return;
+ const key=input.dataset.dailyFood;if(input.checked)dailySelectedFoods.add(key);else dailySelectedFoods.delete(key);
+ $('dailyFoodCount').textContent=dailySelectedFoods.size+' selected';renderDailyShareList();
+});
+$('dailyCustomerList').addEventListener('change',event=>{
+ const input=event.target.closest('[data-daily-customer]');if(!input)return;
+ const key=input.dataset.dailyCustomer;if(input.checked)dailySelectedCustomers.add(key);else dailySelectedCustomers.delete(key);
+ $('dailyCustomerCount').textContent=dailySelectedCustomers.size+' selected';renderDailyShareList();
+});
+$('dailyAllCustomers').addEventListener('click',()=>{
+ dailySelectedCustomers=new Set(customers.map(c=>c.customerId||c.phone));renderDailyFoodUpdate();
+ if(!customers.length)toast('No saved customers found. Please sync the customer sheet.');
+});
+$('dailyClearCustomers').addEventListener('click',()=>{dailySelectedCustomers.clear();renderDailyFoodUpdate();});
+$('dailyFoodSearch').addEventListener('input',renderDailyFoodUpdate);
+$('dailyCustomerSearch').addEventListener('input',renderDailyFoodUpdate);
+$('dailyUpdateMessage').addEventListener('input',renderDailyShareList);
+$('dailyUpdateDate').addEventListener('change',renderDailyShareList);
+$('dailyRefreshCustomers').addEventListener('click',async()=>{
+ const ok=await loadData(true);if(ok){dailySelectedCustomers.clear();renderDailyFoodUpdate();}
+});
+$('dailyShareList').addEventListener('click',event=>{
+ const button=event.target.closest('[data-daily-share]');if(!button)return;
+ const customer=customers.find(c=>(c.customerId||c.phone)===button.dataset.dailyShare);if(!customer)return;
+ const link=dailyCustomerLink(customer);if(!link)return toast('Customer phone number is missing.');
+ window.open(link,'_blank','noopener');
+});
+
 /* PRODUCTS */
 function renderProducts(){
  const query=($("productSearch").value||"").toLowerCase().trim();
@@ -2044,7 +2232,7 @@ $("refreshBtn").addEventListener("click",()=>loadData(true));
 
 /* START */
 $("todayDate").textContent=new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
-dashboardSelectedDate=todayString();reportStart=todayString().slice(0,8)+"01";reportEnd=todayString();
+dashboardSelectedDate=todayString();if($("dailyUpdateDate"))$("dailyUpdateDate").value=todayString();reportStart=todayString().slice(0,8)+"01";reportEnd=todayString();
 $("reportPreset").value="month";$("reportStartDate").value=reportStart;$("reportEndDate").value=reportEnd;
 renderCart();
 loadData(false).then(startAutoRefresh);
