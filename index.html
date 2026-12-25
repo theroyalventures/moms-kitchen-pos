@@ -842,6 +842,16 @@ tbody tr:hover {
 #page-daily-update .daily-image-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
 #page-daily-update .daily-image-preview img{width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid #52627A}
 
+
+/* Sidebar scrolling fix: keep every navigation item reachable */
+#sidebar { height:100vh; height:100dvh; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:#46536B #111C2D; }
+#sidebar > * { flex-shrink:0; }
+#sidebar .sidebar-bottom { margin-top:14px; padding-bottom:max(16px, env(safe-area-inset-bottom)); }
+#sidebar::-webkit-scrollbar { width:7px; }
+#sidebar::-webkit-scrollbar-track { background:#111C2D; }
+#sidebar::-webkit-scrollbar-thumb { background:#46536B; border-radius:10px; }
+@media (max-width:900px) { #sidebar { height:100vh; height:100dvh; overflow-y:auto; } }
+
 </style>
 </head>
 
@@ -860,6 +870,9 @@ tbody tr:hover {
  <div class="nav-item" data-page="daily-update"><i class="fa-solid fa-bullhorn"></i> Daily Food Update</div>
  <div class="nav-label">MANAGEMENT</div>
  <div class="nav-item" data-page="products"><i class="fa-solid fa-box-open"></i> Products</div>
+ <div class="nav-item" data-page="costing"><i class="fa-solid fa-scale-balanced"></i> Ingredient & Recipe Costing</div>
+ <div class="nav-item" data-page="profitability"><i class="fa-solid fa-chart-line"></i> Product Profitability</div>
+ <div class="nav-item" data-page="campaigns"><i class="fa-brands fa-whatsapp"></i> WhatsApp Campaigns</div>
  <div class="nav-item" data-page="reports"><i class="fa-solid fa-chart-column"></i> Reports</div>
  <div class="sidebar-bottom">
   <div class="shop-status"><span class="status-dot"></span> <span id="connectionText">Connecting...</span></div>
@@ -1135,6 +1148,50 @@ tbody tr:hover {
  <div class="empty" id="productsEmpty" style="display:none"><i class="fa-solid fa-box-open"></i>No products found.</div>
 </section>
 
+<section class="page" id="page-costing">
+ <div class="section-head"><div><div class="section-title">Recipe & Ingredient Costing</div><div class="section-desc">Record ingredient purchases, build product recipes and calculate per-item profitability.</div></div><button class="btn btn-light" id="exportCostingBtn"><i class="fa-solid fa-download"></i> Export Costing CSV</button></div>
+ <div class="report-grid">
+  <div class="card report-card"><p>Ingredients</p><strong id="ingredientCount">0</strong><div class="report-note">Ingredient master</div></div>
+  <div class="card report-card"><p>Purchase Entries</p><strong id="purchaseCount">0</strong><div class="report-note">Recorded purchase invoices</div></div>
+  <div class="card report-card"><p>Recipes</p><strong id="recipeCount">0</strong><div class="report-note">Products with saved recipes</div></div>
+ </div>
+ <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>1. Record Ingredient Purchase</h3><span>Purchase entry updates latest ingredient rate</span></div>
+  <div class="form-grid">
+   <div class="field"><label>Ingredient Name</label><input id="purchaseIngredient" placeholder="e.g. Potato"></div>
+   <div class="field"><label>Supplier</label><input id="purchaseSupplier" placeholder="Supplier / shop name"></div>
+   <div class="field"><label>Invoice / Bill No.</label><input id="purchaseInvoice" placeholder="Optional reference"></div>
+   <div class="field"><label>Purchase Date</label><input id="purchaseDate" type="date"></div>
+   <div class="field"><label>Purchased Quantity</label><input id="purchaseQty" type="number" min="0.001" step="any" placeholder="e.g. 5"></div>
+   <div class="field"><label>Unit</label><select id="purchaseUnit"><option value="kg">kg</option><option value="g">g</option><option value="litre">litre</option><option value="ml">ml</option><option value="piece">piece</option><option value="pack">pack</option></select></div>
+   <div class="field"><label>Total Purchase Amount (₹)</label><input id="purchaseAmount" type="number" min="0" step="0.01" placeholder="e.g. 250"></div>
+   <div class="field"><label>Calculated Rate</label><input id="purchaseRatePreview" readonly placeholder="₹ / selected unit"></div>
+  </div><div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-primary" id="savePurchaseBtn"><i class="fa-solid fa-plus"></i> Save Purchase</button></div>
+ </div>
+ <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>2. Ingredient Master & Latest Rates</h3><span>Rates update from latest purchase entry</span></div><div class="table-wrap"><table><thead><tr><th>INGREDIENT</th><th>SUPPLIER</th><th>LATEST PURCHASE</th><th>QUANTITY</th><th>UNIT RATE</th></tr></thead><tbody id="ingredientTableBody"></tbody></table></div><div class="empty" id="ingredientEmpty">No ingredient purchases recorded yet.</div></div>
+ <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>3. Create / Update Product Recipe</h3><span>Recipe quantity must use the ingredient's purchase unit</span></div>
+  <div class="form-grid"><div class="field"><label>Food Product</label><select id="recipeProduct"><option value="">Select product</option></select></div><div class="field"><label>Selling Price (₹)</label><input id="recipeSellingPrice" type="number" min="0" step="0.01" placeholder="Selling price"></div><div class="field"><label>Other Direct Cost per Unit (₹)</label><input id="recipeOtherCost" type="number" min="0" step="0.01" value="0" placeholder="Packaging / fuel etc."></div></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px"><strong>Recipe Ingredients</strong><button type="button" class="btn btn-light" id="addRecipeLineBtn"><i class="fa-solid fa-plus"></i> Add Ingredient</button></div><div id="recipeLines"></div>
+  <div class="summary-line" style="margin-top:14px"><span>Calculated Recipe Cost / Unit</span><strong id="recipeCostPreview">₹0.00</strong></div><div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-primary" id="saveRecipeBtn"><i class="fa-solid fa-floppy-disk"></i> Save Recipe</button></div>
+ </div>
+ <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>4. Product-wise Profitability</h3><span>Based on latest ingredient purchase rates</span></div><div class="table-wrap"><table><thead><tr><th>PRODUCT</th><th>SELLING PRICE</th><th>INGREDIENT COST</th><th>OTHER COST</th><th>TOTAL COST</th><th>PROFIT / UNIT</th><th>MARGIN</th></tr></thead><tbody id="profitTableBody"></tbody></table></div><div class="empty" id="profitEmpty">Save a recipe to calculate product profitability.</div></div>
+</section>
+<section class="page" id="page-profitability">
+ <div class="section-head"><div><div class="section-title">Per-item Profitability</div><div class="section-desc">Selling price, ingredient cost, direct cost, profit per unit and profit margin for every saved recipe.</div></div><button class="btn btn-light" id="exportProfitabilityBtn"><i class="fa-solid fa-download"></i> Export Profitability CSV</button></div>
+ <div class="card panel"><div class="panel-head"><h3>Product-wise Profit & Margin</h3><span>Calculated from latest ingredient purchase rates</span></div><div class="table-wrap"><table><thead><tr><th>PRODUCT</th><th>SELLING PRICE</th><th>INGREDIENT COST</th><th>OTHER COST</th><th>TOTAL COST</th><th>PROFIT / UNIT</th><th>MARGIN</th></tr></thead><tbody id="profitabilityTableBody"></tbody></table></div><div class="empty" id="profitabilityEmpty">Save a product recipe in Ingredient & Recipe Costing to see its profitability here.</div></div>
+ <div class="section-desc" style="margin-top:12px">To add or update product costs, open Ingredient & Recipe Costing.</div>
+</section>
+<section class="page" id="page-campaigns">
+ <div class="section-head"><div><div class="section-title">WhatsApp Campaign Manager</div><div class="section-desc">Prepare personalised customer campaigns, select an audience and track campaign preparation.</div></div></div>
+ <div class="card panel"><div class="panel-head"><h3>Create Campaign</h3><span>Bulk automation requires official WhatsApp Business Platform access</span></div>
+  <div class="form-grid"><div class="field"><label>Campaign Name</label><input id="campaignName" placeholder="e.g. Weekend Special"></div><div class="field"><label>Audience</label><select id="campaignAudience"><option value="all">All Customers</option><option value="withPhone">Customers with phone numbers</option></select></div></div>
+  <div class="field" style="margin-top:12px"><label>Message</label><textarea id="campaignMessage" rows="5" placeholder="Hi {name}, we have something special for you today..."></textarea><small class="muted">Use {name} to personalise the customer's name.</small></div>
+  <div class="field" style="margin-top:12px"><label>Campaign Image (optional)</label><input id="campaignImage" type="file" accept="image/*"><small class="muted">Image sharing works through supported mobile share sheets. WhatsApp web links cannot automatically attach an image.</small></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="prepareCampaignBtn"><i class="fa-brands fa-whatsapp"></i> Prepare Customer Messages</button><button class="btn btn-light" id="saveCampaignDraftBtn">Save Draft</button></div>
+ </div>
+ <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Recipients</h3><span id="campaignRecipientCount">0 recipients</span></div><div class="daily-share-note">Each recipient opens an individual WhatsApp conversation for review and sending. This page does not claim automated delivery or delivery receipts.</div><div id="campaignRecipients" style="margin-top:12px"><div class="empty">Prepare a campaign to generate personalised messages.</div></div></div>
+ <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Draft History</h3><span>Saved on this browser</span></div><div id="campaignHistory"></div></div>
+ <div class="card panel" style="margin-top:18px"><h3>What is needed for true bulk automation?</h3><p class="section-desc">Official WhatsApp Business Platform / Cloud API, a verified business setup, phone number ID, access token, approved message templates where required, and customer opt-in records. Once connected, this module can be upgraded for scheduled sending, delivery status and campaign analytics.</p></div>
+</section>
 <section class="page" id="page-reports">
  <div class="section-head"><div><div class="section-title">Sales Reports</div><div class="section-desc">Click an order count to view its orders.</div></div><button class="btn btn-light" id="refreshBtn"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
  <div class="toolbar" style="justify-content:space-between">
@@ -1254,7 +1311,7 @@ async function api(action,extra={}){
 }
 
 /* NAVIGATION */
-const pageTitles = {  dashboard: "Dashboard",  billing: "New Billing",  customers: "New Customer",  orders: "Orders",  "daily-update": "Daily Food Update", products: "Products",  reports: "Reports"};
+const pageTitles = {  dashboard: "Dashboard",  billing: "New Billing",  customers: "New Customer",  orders: "Orders",  "daily-update": "Daily Food Update", products: "Products", costing: "Ingredient & Recipe Costing", profitability: "Product Profitability", campaigns: "WhatsApp Campaigns", reports: "Reports"};
 
 function openPage(page){
  const target=$("page-"+page);if(!target)return;
@@ -1269,6 +1326,9 @@ function openPage(page){
  if(page==="orders")renderOrders();
  if(page==="daily-update")renderDailyFoodUpdate();
  if(page==="products")renderProducts();
+ if(page==="costing"||page==="profitability")renderCosting();
+ if(page==="profitability")renderProfitability();
+ if(page==="campaigns")renderCampaignHistory();
  if(page==="reports")renderReports();
  if(page==="billing")renderCart();
 }
@@ -2069,208 +2129,4 @@ function startAddItems(orderId){
  renderCart();openPage("billing");toast("Adding items to "+order.orderId+". Existing items will remain unchanged.");
 }
 function makeInvoiceText(o){
- const lines=o.items.map(i=>"• "+i.item+" – "+i.qty+"x - ₹"+i.price+" = ₹"+(i.qty*i.price)).join("\n");
- return `Hi ${o.name} 👋,\n\n🧾 Order ID: ${o.orderId}\n\nYou purchased:\n——————————————\n${lines}\n\n💰 Order Total: ₹${o.total}\n\n🙏 Thank you for shopping with Moms Kitchen!`;
-}
-function shareOrder(orderId){
- const o=orders.find(x=>x.orderId===orderId);if(!o)return toast("Order not found.");
- const phone=o.phone.replace(/\D/g,"");
- const number=phone.length===10?"91"+phone:phone;
- const url=o.invoiceUrl||("https://wa.me/"+number+"?text="+encodeURIComponent(makeInvoiceText(o)));
- window.open(url,"_blank");
-}
-function shareOrderReady(orderId){
- const o=orders.find(x=>x.orderId===orderId);if(!o)return toast("Order not found.");
- const phone=String(o.phone||"").replace(/\D/g,"");
- const number=phone.length===10?"91"+phone:phone;
- if(!number)return toast("Customer phone number is missing.");
- const message=`Hi ${o.name||"there"} 👋,\n\nYour order *${o.orderId}* is ready! 🎉\n\nPlease collect it from The Mom's Kitchen.\n\nThank you!\n– Team The Mom's Kitchen`;
- window.open("https://wa.me/"+number+"?text="+encodeURIComponent(message),"_blank");
-}
-
-
-/* DAILY FOOD UPDATE — personalised WhatsApp links for saved customers */
-let dailySelectedFoods=new Set(),dailySelectedCustomers=new Set(),dailyFoodImageFiles=[];
-function renderDailyFoodUpdate(){
- if(!$('dailyFoodList'))return;
- const foodQuery=($('dailyFoodSearch').value||'').trim().toLowerCase();
- const foodItems=products.filter(p=>p.item&&String(p.category||'').trim().toLowerCase()==='food'&&p.item.toLowerCase().includes(foodQuery));
- $('dailyFoodList').innerHTML=foodItems.length?foodItems.map((p)=>{
-  const key=p.item.trim();const checked=dailySelectedFoods.has(key)?'checked':'';
-  return `<label class="daily-choice"><input type="checkbox" data-daily-food="${escapeHTML(key)}" ${checked}><span>${escapeHTML(key)}</span></label>`;
- }).join(''):'<div class="empty">No matching products found. Add items in Products first.</div>';
- $('dailyFoodCount').textContent=dailySelectedFoods.size+' selected';
- const customerQuery=($('dailyCustomerSearch').value||'').trim().toLowerCase();
- const filteredCustomers=customers.filter(c=>c.name.toLowerCase().includes(customerQuery)||c.phone.includes(customerQuery));
- $('dailyCustomerList').innerHTML=filteredCustomers.length?filteredCustomers.map(c=>{
-  const key=c.customerId||c.phone;const checked=dailySelectedCustomers.has(key)?'checked':'';
-  return `<label class="daily-choice daily-customer-choice"><input type="checkbox" data-daily-customer="${escapeHTML(key)}" ${checked}><span><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone||'No phone')}</small></span></label>`;
- }).join(''):'<div class="empty">No saved customers found. Sync or add customers first.</div>';
- $('dailyCustomerCount').textContent=dailySelectedCustomers.size+' selected';
- renderDailyShareList();
-}
-function dailyFoodText(){return [...dailySelectedFoods].map(x=>'• '+x).join('\n');}
-function makeDailyUpdateMessage(customer){
- const date=$('dailyUpdateDate').value;
- const dateLabel=date?new Date(date+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'Today';
- const foods=dailyFoodText();
- const custom=($('dailyUpdateMessage').value||'').trim();
- return `Hi ${customer.name||'there'} 👋,\n\nToday's available food at *The Mom's Kitchen* (${dateLabel}):\n${foods}${custom?'\n\n'+custom:''}\n\nWould you like to place an order? Reply to this message and we'll be happy to help.\n\n— Team The Mom's Kitchen`;
-}
-function dailyCustomerLink(customer){
- const phone=String(customer.phone||'').replace(/\D/g,'');
- const number=phone.length===10?'91'+phone:phone;
- return number?'https://wa.me/'+number+'?text='+encodeURIComponent(makeDailyUpdateMessage(customer)):'';
-}
-function renderDailyShareList(){
- if(!$('dailyShareList'))return;
- const selected=customers.filter(c=>dailySelectedCustomers.has(c.customerId||c.phone));
- $('dailyReadyCount').textContent=selected.length;
- $('dailyPreviewCustomer').textContent=selected.length?'Hi '+(selected[0].name||'Customer')+' 👋':'Hi Customer 👋';
- const previewCustomer=selected[0]||{name:'Customer',phone:''};
- $('dailyMessagePreview').textContent=dailySelectedFoods.size?makeDailyUpdateMessage(previewCustomer):"Select food items to build today\'s update.";
- if(!dailySelectedFoods.size||!selected.length){$('dailyShareList').innerHTML='<div class="empty">Select at least one food item and one customer to generate individual WhatsApp links.</div>';return;}
- $('dailyShareList').innerHTML=selected.map(c=>{
-  const key=c.customerId||c.phone;const link=dailyCustomerLink(c);
-  return `<div class="daily-share-row"><div><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone||'Phone missing')}</small></div>${link?`<button type="button" class="wa-btn" data-daily-share="${escapeHTML(key)}"><i class="fa-brands fa-whatsapp"></i> Share</button>`:'<span class="small muted">No phone</span>'}</div>`;
- }).join('');
-}
-$('dailyFoodList').addEventListener('change',event=>{
- const input=event.target.closest('[data-daily-food]');if(!input)return;
- const key=input.dataset.dailyFood;if(input.checked)dailySelectedFoods.add(key);else dailySelectedFoods.delete(key);
- $('dailyFoodCount').textContent=dailySelectedFoods.size+' selected';renderDailyShareList();
-});
-$('dailyCustomerList').addEventListener('change',event=>{
- const input=event.target.closest('[data-daily-customer]');if(!input)return;
- const key=input.dataset.dailyCustomer;if(input.checked)dailySelectedCustomers.add(key);else dailySelectedCustomers.delete(key);
- $('dailyCustomerCount').textContent=dailySelectedCustomers.size+' selected';renderDailyShareList();
-});
-$('dailyAllCustomers').addEventListener('click',()=>{
- dailySelectedCustomers=new Set(customers.map(c=>c.customerId||c.phone));renderDailyFoodUpdate();
- if(!customers.length)toast('No saved customers found. Please sync the customer sheet.');
-});
-$('dailyClearCustomers').addEventListener('click',()=>{dailySelectedCustomers.clear();renderDailyFoodUpdate();});
-$('dailyFoodSearch').addEventListener('input',renderDailyFoodUpdate);
-$('dailyCustomerSearch').addEventListener('input',renderDailyFoodUpdate);
-$('dailyUpdateMessage').addEventListener('input',renderDailyShareList);
-$('dailyUpdateDate').addEventListener('change',renderDailyShareList);
-$('dailyRefreshCustomers').addEventListener('click',async()=>{
- const ok=await loadData(true);if(ok){dailySelectedCustomers.clear();renderDailyFoodUpdate();}
-});
-$('dailyFoodImages').addEventListener('change',event=>{
- dailyFoodImageFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('image/'));
- $('dailyImagePreview').innerHTML=dailyFoodImageFiles.map(file=>`<img src="${URL.createObjectURL(file)}" alt="Selected food image" title="${escapeHTML(file.name)}">`).join('');
-});
-$('dailyShareList').addEventListener('click',async event=>{
- const button=event.target.closest('[data-daily-share]');if(!button)return;
- const customer=customers.find(c=>(c.customerId||c.phone)===button.dataset.dailyShare);if(!customer)return;
- if(!customer.phone)return toast('Customer phone number is missing.');
- const message=makeDailyUpdateMessage(customer);
- if(dailyFoodImageFiles.length){
-  try{
-   if(navigator.share&&navigator.canShare){
-    const files=dailyFoodImageFiles.map((file,index)=>new File([file],file.name||`food-photo-${index+1}.jpg`,{type:file.type||'image/jpeg'}));
-    const shareData={title:"The Mom's Kitchen – Today's Food",text:message,files};
-    if(navigator.canShare({files})) { await navigator.share(shareData); return; }
-   }
-  }catch(error){if(error&&error.name==='AbortError')return;console.warn('Image sharing unavailable:',error);}
-  toast('This browser cannot attach images through its share menu. Open on Android Chrome or a supported mobile browser to share photos with WhatsApp.');
-  return;
- }
- const link=dailyCustomerLink(customer);if(link)window.open(link,'_blank','noopener');
-});
-
-/* PRODUCTS */
-function renderProducts(){
- const query=($("productSearch").value||"").toLowerCase().trim();
- const current=$("categoryFilter").value;
- const categories=[...new Set(products.map(p=>p.category).filter(Boolean))];
- $("categoryFilter").innerHTML='<option value="all">All Categories</option>'+categories.map(c=>`<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join("");
- $("categoryFilter").value=categories.includes(current)?current:"all";
- const category=$("categoryFilter").value;
- const filtered=products.filter(p=>p.item.toLowerCase().includes(query)&&(category==="all"||p.category===category));
- $("productCount").textContent=products.length+" PRODUCTS";
- $("productGrid").innerHTML=filtered.map(p=>`<div class="card product-card"><div class="category">${escapeHTML(p.category)}</div><h3>${escapeHTML(p.item)}</h3><strong>${money(p.price)}</strong></div>`).join("");
- $("productsEmpty").style.display=filtered.length?"none":"block";
-}
-$("productSearch").addEventListener("input",renderProducts);
-$("categoryFilter").addEventListener("change",renderProducts);
-
-/* DATE-WISE REPORTS */
-function setReportRange(preset){
- const today=todayString();
- if(preset==="today"){reportStart=today;reportEnd=today;}
- else if(preset==="yesterday"){reportStart=shiftDateKey(today,-1);reportEnd=reportStart;}
- else if(preset==="month"){reportStart=today.slice(0,8)+"01";reportEnd=today;}
- else if(preset==="all"){reportStart="";reportEnd="";}
- $("reportStartDate").value=reportStart;$("reportEndDate").value=reportEnd;renderReports();
-}
-function renderReports(){
- if(!$("reportPreset"))return;
- const filtered=orders.filter(o=>{const key=orderDateKey(o);return (!reportStart||key>=reportStart)&&(!reportEnd||key<=reportEnd);});
- const paid=filtered.filter(o=>o.paymentStatus.toLowerCase()==="paid"),due=filtered.filter(o=>o.paymentStatus.toLowerCase()!=="paid");
- $("reportSales").textContent=money(filtered.reduce((s,o)=>s+o.total,0));
- $("reportPaid").textContent=money(paid.reduce((s,o)=>s+o.total,0));$("reportDue").textContent=money(due.reduce((s,o)=>s+o.total,0));
- $("reportPaidCount").textContent=paid.length;$("reportDueCount").textContent=due.length;$("reportOrderCount").textContent=filtered.length;
- $("reportPeriodNote").textContent=reportStart?(reportStart===reportEnd?reportStart:reportStart+" to "+reportEnd):"All loaded dates";
-}
-$("reportPreset").addEventListener("change",()=>{
- const p=$("reportPreset").value;
- if(p==="custom"){reportStart=$("reportStartDate").value||todayString();reportEnd=$("reportEndDate").value||todayString();$("reportStartDate").value=reportStart;$("reportEndDate").value=reportEnd;renderReports();}
- else setReportRange(p);
-});
-$("reportStartDate").addEventListener("change",()=>{reportStart=$("reportStartDate").value;$("reportPreset").value="custom";if(reportEnd&&reportStart>reportEnd){reportEnd=reportStart;$("reportEndDate").value=reportEnd;}renderReports();});
-$("reportEndDate").addEventListener("change",()=>{reportEnd=$("reportEndDate").value;$("reportPreset").value="custom";if(reportStart&&reportEnd<reportStart){reportStart=reportEnd;$("reportStartDate").value=reportStart;}renderReports();});
-$("refreshBtn").addEventListener("click",()=>loadData(true));
-
-/* QUICK ACTIONS — one card visible; swipe or tap dots to move */
-(function initQuickActionSlider(){
- const track=document.querySelector(".quick-actions");
- const dotsWrap=document.getElementById("quickActionDots");
- if(!track||!dotsWrap)return;
- const cards=[...track.querySelectorAll(".quick-action")];
- if(!cards.length)return;
- dotsWrap.innerHTML=cards.map((_,i)=>`<button type="button" class="quick-action-dot${i===0?" active":""}" aria-label="Show Quick Action ${i+1}" aria-current="${i===0?"true":"false"}"></button>`).join("");
- const dots=[...dotsWrap.querySelectorAll(".quick-action-dot")];
- let active=0,scrollTimer;
- function setActive(index){
-  active=Math.max(0,Math.min(cards.length-1,index));
-  dots.forEach((dot,i)=>{dot.classList.toggle("active",i===active);dot.setAttribute("aria-current",i===active?"true":"false");});
- }
- function goTo(index){
-  const next=Math.max(0,Math.min(cards.length-1,index));
-  track.scrollTo({left:next*track.clientWidth,behavior:"smooth"});
-  setActive(next);
- }
- dots.forEach((dot,i)=>dot.addEventListener("click",()=>goTo(i)));
- track.addEventListener("scroll",()=>{
-  clearTimeout(scrollTimer);
-  scrollTimer=setTimeout(()=>{
-   const nearest=Math.round(track.scrollLeft/Math.max(1,track.clientWidth));
-   setActive(nearest);
-  },60);
- },{passive:true});
- window.addEventListener("resize",()=>goTo(active));
-})();
-
-/* START */
-$("todayDate").textContent=new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
-dashboardSelectedDate=todayString();if($("dailyUpdateDate"))$("dailyUpdateDate").value=todayString();reportStart=todayString().slice(0,8)+"01";reportEnd=todayString();
-$("reportPreset").value="month";$("reportStartDate").value=reportStart;$("reportEndDate").value=reportEnd;
-renderCart();
-loadData(false).then(startAutoRefresh);
-</script>
-</body>
-</html>
-<style>
-/* Orders table: dedicated, consistently aligned action columns */
-#page-orders .table-wrap{overflow-x:auto}
-#page-orders table{min-width:1080px;table-layout:auto}
-#page-orders thead th{white-space:nowrap;vertical-align:middle}
-#page-orders tbody td{vertical-align:middle}
-#page-orders .order-action-cell{white-space:nowrap;text-align:center;min-width:120px}
-#page-orders .order-table-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:112px;height:36px;padding:0 12px;margin:0;line-height:1}
-#page-orders .order-table-btn i{flex:0 0 auto}
-#page-orders .order-table-btn span{display:inline-block}
-@media(max-width:760px){#page-orders table{min-width:1050px}#page-orders .order-action-cell{min-width:118px}}
-</style>
+ const lines=o.items.map(i=>"• "+i.item+" – "+i.qty+"x - ₹"+i.price+" = ₹"+(i.qty*i.p
