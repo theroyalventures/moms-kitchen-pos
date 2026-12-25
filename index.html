@@ -841,6 +841,9 @@ tbody tr:hover {
 #page-daily-update .daily-image-help{display:block;color:#C0CAD8!important;font-size:10px;line-height:1.5;margin-top:7px}
 #page-daily-update .daily-image-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
 #page-daily-update .daily-image-preview img{width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid #52627A}
+#page-campaigns .daily-image-preview{display:flex;flex-wrap:nowrap;gap:8px;max-width:100%;height:112px;max-height:112px;overflow-x:auto;overflow-y:hidden;padding:6px;background:#17243B;border:1px solid #3B4961;border-radius:10px}
+#page-campaigns .daily-image-preview:empty{display:none}
+#page-campaigns .daily-image-preview img{width:82px;height:82px;flex:0 0 82px;object-fit:cover;border-radius:8px;border:1px solid #52627A}
 
 
 /* Sidebar scrolling fix: keep every navigation item reachable */
@@ -1219,15 +1222,14 @@ html, body { min-height:100%; }
 </section>
 <section class="page" id="page-campaigns">
  <div class="section-head"><div><div class="section-title">WhatsApp Campaign Manager</div><div class="section-desc">Prepare personalised customer campaigns, select an audience and track campaign preparation.</div></div></div>
- <div class="card panel"><div class="panel-head"><h3>Create Campaign</h3><span>Bulk automation requires official WhatsApp Business Platform access</span></div>
+ <div class="card panel"><div class="panel-head"><h3>Create Campaign</h3><span>The Mom's Kitchen</span></div>
   <div class="form-grid"><div class="field"><label>Campaign Name</label><input id="campaignName" placeholder="e.g. Weekend Special"></div><div class="field"><label>Audience</label><select id="campaignAudience"><option value="all">All Customers</option><option value="withPhone">Customers with phone numbers</option></select></div></div>
   <div class="field" style="margin-top:12px"><label>Message</label><textarea id="campaignMessage" rows="5" placeholder="Hi {name}, we have something special for you today..."></textarea><small class="muted">Use {name} to personalise the customer's name.</small></div>
-  <div class="field" style="margin-top:12px"><label>Campaign Images (attach photos)</label><input id="campaignImages" type="file" accept="image/*" multiple><small class="muted">Select one or more photos for reference. WhatsApp chat will open directly for each customer with their personalised message. Attach the selected photos manually inside WhatsApp.</small><div id="campaignImagePreview" class="daily-image-preview"></div></div>
+  <div class="field" style="margin-top:12px"><label>Campaign Images (attach photos)</label><input id="campaignImages" type="file" accept="image/*" multiple><small class="muted">Select photos to preview here. Open each customer's WhatsApp chat and attach the photos manually before sending.</small><div id="campaignImagePreview" class="daily-image-preview"></div></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="prepareCampaignBtn"><i class="fa-brands fa-whatsapp"></i> Prepare Customer Messages</button><button class="btn btn-light" id="saveCampaignDraftBtn">Save Draft</button></div>
  </div>
- <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Recipients</h3><span id="campaignRecipientCount">0 recipients</span></div><div class="daily-share-note">Each customer's WhatsApp chat opens directly with their personalised message pre-filled. If you selected photos above, attach them manually in the opened WhatsApp chat, then send.</div><div id="campaignRecipients" style="margin-top:12px"><div class="empty">Prepare a campaign to generate personalised messages.</div></div></div>
+ <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Recipients</h3><span id="campaignRecipientCount">0 recipients</span></div><div class="daily-share-note">Each customer's WhatsApp chat opens directly with their personalised message pre-filled. WhatsApp does not allow a click-to-chat link to attach images automatically; attach the previewed photos manually in the chat before sending.</div><div id="campaignRecipients" style="margin-top:12px"><div class="empty">Prepare a campaign to generate personalised messages.</div></div></div>
  <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Draft History</h3><span>Saved on this browser</span></div><div id="campaignHistory"></div></div>
- <div class="card panel" style="margin-top:18px"><h3>What is needed for true bulk automation?</h3><p class="section-desc">Official WhatsApp Business Platform / Cloud API, a verified business setup, phone number ID, access token, approved message templates where required, and customer opt-in records. Once connected, this module can be upgraded for scheduled sending, delivery status and campaign analytics.</p></div>
 </section>
 <section class="page" id="page-reports">
  <div class="section-head"><div><div class="section-title">Sales Reports</div><div class="section-desc">Click an order count to view its orders.</div></div><button class="btn btn-light" id="refreshBtn"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
@@ -1248,7 +1250,7 @@ html, body { min-height:100%; }
  </div>
 </section>
 
-<div class="footer">© 2026 The Mom's Kitchen · POS & Shop Management</div>
+<div class="footer">The Mom's Kitchen</div>
 </div>
 </main>
 </div>
@@ -1282,7 +1284,7 @@ html, body { min-height:100%; }
 <script>
 "use strict";
 
-const API_URL="https://script.google.com/macros/s/AKfycbzHJgjU-ynwEwHE_AnBU6FqcNUFNObm3uu67okfiHfeUCnpARygXMb0ddyXkqxcbR3JWQ/exec";
+const API_URL="https://script.google.com/macros/s/AKfycbzwiCqgXZrUFsrdjezH0uQmnwM_93qmCVhv0HIjt_liOtuH4jUDRbBU69Jmw8ko9XgUtA/exec";
 const AUTO_REFRESH_MS=30000;
 
 let products=[],orders=[],cart=[],customers=[],dashboardData={};
@@ -2224,9 +2226,18 @@ function makeDailyUpdateMessage(customer){
  const foodIntro=`Today's available food: *${selectedNames}* at *The Mom's Kitchen*`;
  return `Hi ${customer.name||'there'} 👋,\n\n${foodIntro}${custom?'\n\n'+custom:''}\n\nWould you like to place an order? Reply to this message and we'll be happy to help.\n\n— Team The Mom's Kitchen`;
 }
+function normalizeWhatsAppNumber(value){
+ let number=String(value||'').replace(/\D/g,'');
+ // Normalize common Indian mobile formats to country-code + 10-digit number.
+ if(number.length===11&&number.startsWith('0'))number=number.slice(1);
+ if(number.length===10)number='91'+number;
+ if(number.length===12&&number.startsWith('91'))return number;
+ // Preserve valid international numbers (8–15 digits) when country code is already present.
+ if(number.length>=8&&number.length<=15)return number;
+ return '';
+}
 function dailyCustomerLink(customer){
- const phone=String(customer.phone||'').replace(/\D/g,'');
- const number=phone.length===10?'91'+phone:phone;
+ const number=normalizeWhatsAppNumber(customer.phone);
  return number?'https://wa.me/'+number+'?text='+encodeURIComponent(makeDailyUpdateMessage(customer)):'';
 }
 function renderDailyShareList(){
@@ -2268,23 +2279,15 @@ $('dailyFoodImages').addEventListener('change',event=>{
  dailyFoodImageFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('image/'));
  $('dailyImagePreview').innerHTML=dailyFoodImageFiles.map(file=>`<img src="${URL.createObjectURL(file)}" alt="Selected food image" title="${escapeHTML(file.name)}">`).join('');
 });
-$('dailyShareList').addEventListener('click',async event=>{
+$('dailyShareList').addEventListener('click',event=>{
  const button=event.target.closest('[data-daily-share]');if(!button)return;
  const customer=customers.find(c=>(c.customerId||c.phone)===button.dataset.dailyShare);if(!customer)return;
- if(!customer.phone)return toast('Customer phone number is missing.');
- const message=makeDailyUpdateMessage(customer);
- if(dailyFoodImageFiles.length){
-  try{
-   if(navigator.share&&navigator.canShare){
-    const files=dailyFoodImageFiles.map((file,index)=>new File([file],file.name||`food-photo-${index+1}.jpg`,{type:file.type||'image/jpeg'}));
-    const shareData={title:"The Mom's Kitchen – Today's Food",text:message,files};
-    if(navigator.canShare({files})) { await navigator.share(shareData); return; }
-   }
-  }catch(error){if(error&&error.name==='AbortError')return;console.warn('Image sharing unavailable:',error);}
-  toast('This browser cannot attach images through its share menu. Open on Android Chrome or a supported mobile browser to share photos with WhatsApp.');
-  return;
- }
- const link=dailyCustomerLink(customer);if(link)window.open(link,'_blank','noopener');
+ const link=dailyCustomerLink(customer);
+ if(!link)return toast('Customer phone number is missing or invalid. Please correct it in Customers.');
+ // Always open the exact customer's chat. WhatsApp click-to-chat cannot pre-attach image files.
+ const opened=window.open(link,'_blank');
+ if(!opened)window.location.href=link;
+ if(dailyFoodImageFiles.length)toast('WhatsApp chat opened. Attach the selected food photos in the chat before sending.');
 });
 
 /* PRODUCTS */
@@ -2398,9 +2401,25 @@ $('addRecipeLineBtn').addEventListener('click',()=>{if(!Object.keys(costingData.
 $('recipeOtherCost').addEventListener('input',updateRecipePreview);$('recipeProduct').addEventListener('change',()=>{const r=costingData.recipes[$('recipeProduct').value];$('recipeSellingPrice').value=r?.sellingPrice??(products.find(p=>p.item===$('recipeProduct').value)?.price||'');$('recipeOtherCost').value=r?.otherCost??0;$('recipeLines').innerHTML='';(r?.lines||[]).forEach(l=>addRecipeLine(l.name,l.qty));if(!r?.lines?.length)addRecipeLine();updateRecipePreview();});
 $('saveRecipeBtn').addEventListener('click',()=>{const name=$('recipeProduct').value,price=Number($('recipeSellingPrice').value),other=Number($('recipeOtherCost').value||0),lines=[...document.querySelectorAll('.recipe-line')].map(row=>({name:row.querySelector('.recipe-line-name').value,qty:Number(row.querySelector('.recipe-line-qty').value||0)})).filter(x=>x.name&&x.qty>0);if(!name)return toast('Select a product.');if(!(price>0))return toast('Enter a valid selling price.');if(!lines.length)return toast('Add at least one recipe ingredient.');const missing=lines.find(x=>!costingData.ingredients[x.name]);if(missing)return toast('Purchase rate missing for '+missing.name+'.');costingData.recipes[name]={sellingPrice:price,otherCost:other,lines,updatedAt:new Date().toISOString()};persistCosting();renderCosting();renderProfitability();toast('Recipe saved and profit margin calculated.');});
 $('exportCostingBtn').addEventListener('click',()=>{const rows=[['Product','Selling Price','Ingredient Cost','Other Cost','Total Cost','Profit per Unit','Margin %']];Object.entries(costingData.recipes).forEach(([name,r])=>{const ic=r.lines.reduce((s,l)=>s+l.qty*(costingData.ingredients[l.name]?.rate||0),0),tc=ic+r.otherCost,profit=r.sellingPrice-tc;rows.push([name,r.sellingPrice,ic,r.otherCost,tc,profit,r.sellingPrice?profit/r.sellingPrice*100:0])});const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='TMK_Product_Costing.csv';a.click();URL.revokeObjectURL(a.href);});
-function renderCampaignHistory(){if(!$('campaignHistory'))return;$('campaignHistory').innerHTML=campaignDrafts.length?campaignDrafts.map((c,i)=>`<div class="daily-share-row"><div><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.date)} · ${c.count} recipients</small></div><button class="btn btn-light" data-campaign-load="${i}">Load Draft</button></div>`).join(''):'<div class="empty">No saved campaign drafts.</div>';}
+function renderCampaignHistory(){
+ if(!$('campaignHistory'))return;
+ $('campaignHistory').innerHTML=campaignDrafts.length?campaignDrafts.map((c,i)=>`<div class="daily-share-row"><div><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.date)} · ${Number(c.count)||0} recipients</small></div><div style="display:flex;gap:7px;flex-wrap:wrap"><button type="button" class="btn btn-light" data-campaign-load="${i}">Load Draft</button><button type="button" class="btn btn-danger" data-campaign-delete="${i}"><i class="fa-solid fa-trash"></i> Delete</button></div></div>`).join(''):'<div class="empty">No saved campaign drafts.</div>';
+}
 $('saveCampaignDraftBtn').addEventListener('click',()=>{const name=$('campaignName').value.trim()||'Untitled Campaign',message=$('campaignMessage').value.trim();if(!message)return toast('Enter a campaign message first.');const draft={name,message,audience:$('campaignAudience').value,date:new Date().toLocaleString('en-IN'),count:campaignPrepared.length};campaignDrafts.unshift(draft);persistCampaigns();api('saveCampaignDraft',{payload:JSON.stringify(draft)}).then(()=>toast('Campaign draft saved to Google Sheets.')).catch(e=>toast('Draft saved locally; Google Sheets sync failed: '+e.message));renderCampaignHistory();});
-$('campaignHistory').addEventListener('click',event=>{const b=event.target.closest('[data-campaign-load]');if(!b)return;const c=campaignDrafts[Number(b.dataset.campaignLoad)];if(!c)return;$('campaignName').value=c.name;$('campaignMessage').value=c.message;$('campaignAudience').value=c.audience;toast('Draft loaded.');});
+$('campaignHistory').addEventListener('click',async event=>{
+ const del=event.target.closest('[data-campaign-delete]');
+ if(del){
+  const index=Number(del.dataset.campaignDelete),draft=campaignDrafts[index];if(!draft)return;
+  if(!confirm('Delete this campaign draft?'))return;
+  campaignDrafts.splice(index,1);persistCampaigns();renderCampaignHistory();
+  try{await api('deleteCampaignDraft',{payload:JSON.stringify(draft)});toast('Campaign draft deleted.');}
+  catch(error){toast('Deleted from this browser, but Google Sheets deletion failed: '+error.message);}
+  return;
+ }
+ const b=event.target.closest('[data-campaign-load]');if(!b)return;
+ const c=campaignDrafts[Number(b.dataset.campaignLoad)];if(!c)return;
+ $('campaignName').value=c.name;$('campaignMessage').value=c.message;$('campaignAudience').value=c.audience;toast('Draft loaded.');
+});
 $('campaignImages').addEventListener('change',event=>{
  campaignImageFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('image/'));
  $('campaignImagePreview').innerHTML=campaignImageFiles.map(file=>`<img src="${URL.createObjectURL(file)}" alt="Campaign image" title="${escapeHTML(file.name)}">`).join('');
@@ -2417,9 +2436,8 @@ $('campaignRecipients').addEventListener('click',event=>{
  const button=event.target.closest('[data-campaign-share]');if(!button)return;
  const customer=campaignPrepared[Number(button.dataset.campaignShare)];if(!customer)return;
  const message=$('campaignMessage').value.trim().replace(/\{name\}/gi,customer.name||'there');
- const phone=String(customer.phone||'').replace(/\D/g,'');
- const number=phone.length===10?'91'+phone:phone;
- if(!number)return toast('This customer does not have a valid phone number.');
+ const number=normalizeWhatsAppNumber(customer.phone);
+ if(!number)return toast('This customer does not have a valid phone number. Please correct it in Customers.');
  // Match Daily Food Update: open the exact customer's WhatsApp chat with text pre-filled.
  // Selected campaign photos remain available in the preview; attach them manually in WhatsApp.
  const whatsappUrl=`https://wa.me/${number}?text=${encodeURIComponent(message)}`;
