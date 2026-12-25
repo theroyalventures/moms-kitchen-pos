@@ -1222,10 +1222,10 @@ html, body { min-height:100%; }
  <div class="card panel"><div class="panel-head"><h3>Create Campaign</h3><span>Bulk automation requires official WhatsApp Business Platform access</span></div>
   <div class="form-grid"><div class="field"><label>Campaign Name</label><input id="campaignName" placeholder="e.g. Weekend Special"></div><div class="field"><label>Audience</label><select id="campaignAudience"><option value="all">All Customers</option><option value="withPhone">Customers with phone numbers</option></select></div></div>
   <div class="field" style="margin-top:12px"><label>Message</label><textarea id="campaignMessage" rows="5" placeholder="Hi {name}, we have something special for you today..."></textarea><small class="muted">Use {name} to personalise the customer's name.</small></div>
-  <div class="field" style="margin-top:12px"><label>Campaign Image (optional)</label><input id="campaignImage" type="file" accept="image/*"><small class="muted">Image sharing works through supported mobile share sheets. WhatsApp web links cannot automatically attach an image.</small></div>
+  <div class="field" style="margin-top:12px"><label>Campaign Images (attach photos)</label><input id="campaignImages" type="file" accept="image/*" multiple><small class="muted">Select one or more photos. For each customer, tap Share on WhatsApp and choose WhatsApp from the mobile share menu. Message and photos will be shared together on supported browsers.</small><div id="campaignImagePreview" class="daily-image-preview"></div></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="prepareCampaignBtn"><i class="fa-brands fa-whatsapp"></i> Prepare Customer Messages</button><button class="btn btn-light" id="saveCampaignDraftBtn">Save Draft</button></div>
  </div>
- <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Recipients</h3><span id="campaignRecipientCount">0 recipients</span></div><div class="daily-share-note">Each recipient opens an individual WhatsApp conversation for review and sending. This page does not claim automated delivery or delivery receipts.</div><div id="campaignRecipients" style="margin-top:12px"><div class="empty">Prepare a campaign to generate personalised messages.</div></div></div>
+ <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Recipients</h3><span id="campaignRecipientCount">0 recipients</span></div><div class="daily-share-note">Like Daily Food Update, each customer gets a personalised message with the selected photos through the mobile share sheet. Choose WhatsApp to send. Review and send each message manually.</div><div id="campaignRecipients" style="margin-top:12px"><div class="empty">Prepare a campaign to generate personalised messages.</div></div></div>
  <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Draft History</h3><span>Saved on this browser</span></div><div id="campaignHistory"></div></div>
  <div class="card panel" style="margin-top:18px"><h3>What is needed for true bulk automation?</h3><p class="section-desc">Official WhatsApp Business Platform / Cloud API, a verified business setup, phone number ID, access token, approved message templates where required, and customer opt-in records. Once connected, this module can be upgraded for scheduled sending, delivery status and campaign analytics.</p></div>
 </section>
@@ -1434,13 +1434,25 @@ async function loadData(showMessage=false,quiet=false){
  try{
   if(!quiet)document.body.classList.add("loading");
   const data=await api("getInitialData");
-  if(data.apiVersion!=="2026-12-17-customer-directory-2")throw new Error("Backend version mismatch. Please deploy the updated Code.gs as a NEW version before using this POS.");
+  if(data.apiVersion!=="2026-12-25-costing-campaign-sheets-1")throw new Error("Backend version mismatch. Please deploy the updated Code.gs as a NEW version before using this POS.");
   products=(data.products||data.master||data.items||[]).map(normalizeProduct).filter(p=>p.item);
   orders=(data.orders||[]).map(normalizeOrder);
   customers=(data.customers||[]).map(normalizeCustomer);
   if ($("customerTotalCount")) {$("customerTotalCount").textContent = customers.length;}
   dashboardData=data.dashboard||{};
+  if(data.costingData){
+   const serverCost=data.costingData;
+   const hasServerCost=Object.keys(serverCost.ingredients||{}).length||Object.keys(serverCost.recipes||{}).length||(serverCost.purchases||[]).length;
+   const hasLocalCost=Object.keys(costingData.ingredients||{}).length||Object.keys(costingData.recipes||{}).length||(costingData.purchases||[]).length;
+   if(hasServerCost){costingData=serverCost;localStorage.setItem(COST_KEY,JSON.stringify(costingData));}
+   else if(hasLocalCost){api("saveCostingData",{payload:JSON.stringify(costingData)}).catch(e=>console.error("Costing migration failed",e));}
+  }
+  if(Array.isArray(data.campaignDrafts)){
+   if(data.campaignDrafts.length){campaignDrafts=data.campaignDrafts;localStorage.setItem(CAMPAIGN_KEY,JSON.stringify(campaignDrafts));}
+   else if(campaignDrafts.length){campaignDrafts.forEach(c=>api("saveCampaignDraft",{payload:JSON.stringify(c)}).catch(e=>console.error("Campaign migration failed",e)));}
+  }
   renderProductSuggestions();renderDashboard();renderOrders();renderProducts();renderReports();
+  if(typeof renderCampaignHistory==="function")renderCampaignHistory();
   lastSyncTime=new Date();
   $("connectionText").textContent="Synced · "+lastSyncTime.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
   if(showMessage)toast("Google Sheet data synced successfully.");
@@ -2348,12 +2360,15 @@ $("refreshBtn").addEventListener("click",()=>loadData(true));
  window.addEventListener("resize",()=>goTo(active));
 })();
 
-/* RECIPE COSTING + PURCHASE LEDGER + CAMPAIGN DRAFTS (browser-local persistence) */
+/* RECIPE COSTING + PURCHASE LEDGER + CAMPAIGN DRAFTS (Google Sheets + local cache) */
 const COST_KEY='tmk_costing_v1', CAMPAIGN_KEY='tmk_campaigns_v1';
 let costingData=(()=>{try{return JSON.parse(localStorage.getItem(COST_KEY))||{ingredients:{},purchases:[],recipes:{}}}catch(e){return {ingredients:{},purchases:[],recipes:{}}}})();
 let campaignDrafts=(()=>{try{return JSON.parse(localStorage.getItem(CAMPAIGN_KEY))||[]}catch(e){return []}})();
-let campaignPrepared=[];
-function persistCosting(){localStorage.setItem(COST_KEY,JSON.stringify(costingData));}
+let campaignPrepared=[],campaignImageFiles=[];
+function persistCosting(){
+ localStorage.setItem(COST_KEY,JSON.stringify(costingData));
+ api("saveCostingData",{payload:JSON.stringify(costingData)}).then(r=>{if(r.ok===false)throw new Error(r.message||"Save failed");}).catch(e=>{console.error("Google Sheets costing save failed",e);toast("Local backup saved, but Google Sheets sync failed: "+e.message);});
+}
 function persistCampaigns(){localStorage.setItem(CAMPAIGN_KEY,JSON.stringify(campaignDrafts));}
 function unitRate(amount,qty){return qty>0?amount/qty:0;}
 function renderCosting(){
@@ -2384,9 +2399,37 @@ $('recipeOtherCost').addEventListener('input',updateRecipePreview);$('recipeProd
 $('saveRecipeBtn').addEventListener('click',()=>{const name=$('recipeProduct').value,price=Number($('recipeSellingPrice').value),other=Number($('recipeOtherCost').value||0),lines=[...document.querySelectorAll('.recipe-line')].map(row=>({name:row.querySelector('.recipe-line-name').value,qty:Number(row.querySelector('.recipe-line-qty').value||0)})).filter(x=>x.name&&x.qty>0);if(!name)return toast('Select a product.');if(!(price>0))return toast('Enter a valid selling price.');if(!lines.length)return toast('Add at least one recipe ingredient.');const missing=lines.find(x=>!costingData.ingredients[x.name]);if(missing)return toast('Purchase rate missing for '+missing.name+'.');costingData.recipes[name]={sellingPrice:price,otherCost:other,lines,updatedAt:new Date().toISOString()};persistCosting();renderCosting();renderProfitability();toast('Recipe saved and profit margin calculated.');});
 $('exportCostingBtn').addEventListener('click',()=>{const rows=[['Product','Selling Price','Ingredient Cost','Other Cost','Total Cost','Profit per Unit','Margin %']];Object.entries(costingData.recipes).forEach(([name,r])=>{const ic=r.lines.reduce((s,l)=>s+l.qty*(costingData.ingredients[l.name]?.rate||0),0),tc=ic+r.otherCost,profit=r.sellingPrice-tc;rows.push([name,r.sellingPrice,ic,r.otherCost,tc,profit,r.sellingPrice?profit/r.sellingPrice*100:0])});const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='TMK_Product_Costing.csv';a.click();URL.revokeObjectURL(a.href);});
 function renderCampaignHistory(){if(!$('campaignHistory'))return;$('campaignHistory').innerHTML=campaignDrafts.length?campaignDrafts.map((c,i)=>`<div class="daily-share-row"><div><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.date)} · ${c.count} recipients</small></div><button class="btn btn-light" data-campaign-load="${i}">Load Draft</button></div>`).join(''):'<div class="empty">No saved campaign drafts.</div>';}
-$('saveCampaignDraftBtn').addEventListener('click',()=>{const name=$('campaignName').value.trim()||'Untitled Campaign',message=$('campaignMessage').value.trim();if(!message)return toast('Enter a campaign message first.');campaignDrafts.unshift({name,message,audience:$('campaignAudience').value,date:new Date().toLocaleString('en-IN'),count:campaignPrepared.length});persistCampaigns();renderCampaignHistory();toast('Campaign draft saved on this browser.');});
+$('saveCampaignDraftBtn').addEventListener('click',()=>{const name=$('campaignName').value.trim()||'Untitled Campaign',message=$('campaignMessage').value.trim();if(!message)return toast('Enter a campaign message first.');const draft={name,message,audience:$('campaignAudience').value,date:new Date().toLocaleString('en-IN'),count:campaignPrepared.length};campaignDrafts.unshift(draft);persistCampaigns();api('saveCampaignDraft',{payload:JSON.stringify(draft)}).then(()=>toast('Campaign draft saved to Google Sheets.')).catch(e=>toast('Draft saved locally; Google Sheets sync failed: '+e.message));renderCampaignHistory();});
 $('campaignHistory').addEventListener('click',event=>{const b=event.target.closest('[data-campaign-load]');if(!b)return;const c=campaignDrafts[Number(b.dataset.campaignLoad)];if(!c)return;$('campaignName').value=c.name;$('campaignMessage').value=c.message;$('campaignAudience').value=c.audience;toast('Draft loaded.');});
-$('prepareCampaignBtn').addEventListener('click',()=>{const message=$('campaignMessage').value.trim();if(!message)return toast('Enter a campaign message.');const audience=$('campaignAudience').value;campaignPrepared=customers.filter(c=>c.phone&&(audience!=='withPhone'||c.phone));$('campaignRecipientCount').textContent=campaignPrepared.length+' recipients';if(!campaignPrepared.length){$('campaignRecipients').innerHTML='<div class="empty">No customers with phone numbers found. Sync customers first.</div>';return;}const image=$('campaignImage').files?.[0];$('campaignRecipients').innerHTML=campaignPrepared.map((c,i)=>{const phone=String(c.phone).replace(/\D/g,'');const number=phone.length===10?'91'+phone:phone;const text=message.replace(/\{name\}/gi,c.name||'there');return `<div class="daily-share-row"><div><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone)}</small></div><a class="wa-btn" href="https://wa.me/${number}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Open WhatsApp</a></div>`}).join('');if(image)toast('Messages prepared. Image attachment is not included in wa.me links; use the mobile share sheet to attach it.');else toast('Personalised WhatsApp messages prepared. Each message must be reviewed and sent manually.');});
+$('campaignImages').addEventListener('change',event=>{
+ campaignImageFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('image/'));
+ $('campaignImagePreview').innerHTML=campaignImageFiles.map(file=>`<img src="${URL.createObjectURL(file)}" alt="Campaign image" title="${escapeHTML(file.name)}">`).join('');
+});
+$('prepareCampaignBtn').addEventListener('click',()=>{
+ const message=$('campaignMessage').value.trim();if(!message)return toast('Enter a campaign message.');
+ const audience=$('campaignAudience').value;campaignPrepared=customers.filter(c=>c.phone&&(audience!=='withPhone'||c.phone));
+ $('campaignRecipientCount').textContent=campaignPrepared.length+' recipients';
+ if(!campaignPrepared.length){$('campaignRecipients').innerHTML='<div class="empty">No customers with phone numbers found. Sync customers first.</div>';return;}
+ $('campaignRecipients').innerHTML=campaignPrepared.map((c,i)=>`<div class="daily-share-row"><div><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone)}</small></div><button type="button" class="wa-btn" data-campaign-share="${i}">${campaignImageFiles.length?'Share Message + Images':'Open WhatsApp'}</button></div>`).join('');
+ toast(campaignImageFiles.length?'Campaign ready. Tap Share Message + Images for each customer and select WhatsApp.':'Personalised WhatsApp messages prepared. Each message must be reviewed and sent manually.');
+});
+$('campaignRecipients').addEventListener('click',async event=>{
+ const button=event.target.closest('[data-campaign-share]');if(!button)return;
+ const customer=campaignPrepared[Number(button.dataset.campaignShare)];if(!customer)return;
+ const message=$('campaignMessage').value.trim().replace(/\{name\}/gi,customer.name||'there');
+ if(campaignImageFiles.length){
+  try{
+   if(navigator.share&&navigator.canShare){
+    const files=campaignImageFiles.map((file,index)=>new File([file],file.name||`campaign-photo-${index+1}.jpg`,{type:file.type||'image/jpeg'}));
+    const shareData={title:$('campaignName').value.trim()||"The Mom's Kitchen",text:message,files};
+    if(navigator.canShare({files})){await navigator.share(shareData);return;}
+   }
+  }catch(error){if(error&&error.name==='AbortError')return;console.warn('Campaign image sharing unavailable:',error);}
+  toast('This browser cannot attach images through its share menu. Open this POS on Android Chrome or another supported mobile browser.');return;
+ }
+ const phone=String(customer.phone).replace(/\D/g,'');const number=phone.length===10?'91'+phone:phone;
+ window.open(`https://wa.me/${number}?text=${encodeURIComponent(message)}`,'_blank','noopener');
+});
 renderCampaignHistory();
 
 /* START */
