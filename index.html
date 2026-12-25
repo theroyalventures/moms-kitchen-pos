@@ -853,6 +853,43 @@ tbody tr:hover {
 @media (max-width:900px) { #sidebar { height:100vh; height:100dvh; overflow-y:auto; } }
 
 </style>
+<style>
+/* Orders table: dedicated, consistently aligned action columns */
+#page-orders .table-wrap{overflow-x:auto}
+#page-orders table{min-width:1080px;table-layout:auto}
+#page-orders thead th{white-space:nowrap;vertical-align:middle}
+#page-orders tbody td{vertical-align:middle}
+#page-orders .order-action-cell{white-space:nowrap;text-align:center;min-width:120px}
+#page-orders .order-table-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:112px;height:36px;padding:0 12px;margin:0;line-height:1}
+#page-orders .order-table-btn i{flex:0 0 auto}
+#page-orders .order-table-btn span{display:inline-block}
+@media(max-width:760px){#page-orders table{min-width:1050px}#page-orders .order-action-cell{min-width:118px}}
+
+/* COMPLETE SIDEBAR SCROLL FIX */
+html, body { min-height:100%; }
+.app { min-height:100vh; }
+#sidebar.sidebar {
+  position:fixed !important;
+  top:0 !important; bottom:0 !important; left:0 !important;
+  height:100vh !important; height:100dvh !important;
+  max-height:100vh !important; max-height:100dvh !important;
+  display:flex !important; flex-direction:column !important;
+  overflow-y:scroll !important; overflow-x:hidden !important;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin; scrollbar-color:#65718A #111827;
+  padding-bottom:max(18px, env(safe-area-inset-bottom)) !important;
+}
+#sidebar.sidebar > * { flex-shrink:0 !important; }
+#sidebar .sidebar-bottom { margin-top:14px !important; flex-shrink:0 !important; }
+#sidebar.sidebar::-webkit-scrollbar { width:8px; }
+#sidebar.sidebar::-webkit-scrollbar-track { background:#111827; }
+#sidebar.sidebar::-webkit-scrollbar-thumb { background:#65718A; border-radius:8px; }
+@media(max-width:800px) {
+  #sidebar.sidebar { height:100vh !important; height:100dvh !important; }
+}
+
+</style>
 </head>
 
 <body>
@@ -2129,4 +2166,236 @@ function startAddItems(orderId){
  renderCart();openPage("billing");toast("Adding items to "+order.orderId+". Existing items will remain unchanged.");
 }
 function makeInvoiceText(o){
- const lines=o.items.map(i=>"• "+i.item+" – "+i.qty+"x - ₹"+i.price+" = ₹"+(i.qty*i.p
+ const lines=o.items.map(i=>"• "+i.item+" – "+i.qty+"x - ₹"+i.price+" = ₹"+(i.qty*i.price)).join("\n");
+ return `Hi ${o.name} 👋,\n\n🧾 Order ID: ${o.orderId}\n\nYou purchased:\n——————————————\n${lines}\n\n💰 Order Total: ₹${o.total}\n\n🙏 Thank you for shopping with Moms Kitchen!`;
+}
+function shareOrder(orderId){
+ const o=orders.find(x=>x.orderId===orderId);if(!o)return toast("Order not found.");
+ const phone=o.phone.replace(/\D/g,"");
+ const number=phone.length===10?"91"+phone:phone;
+ const url=o.invoiceUrl||("https://wa.me/"+number+"?text="+encodeURIComponent(makeInvoiceText(o)));
+ window.open(url,"_blank");
+}
+function shareOrderReady(orderId){
+ const o=orders.find(x=>x.orderId===orderId);if(!o)return toast("Order not found.");
+ const phone=String(o.phone||"").replace(/\D/g,"");
+ const number=phone.length===10?"91"+phone:phone;
+ if(!number)return toast("Customer phone number is missing.");
+ const message=`Hi ${o.name||"there"} 👋,\n\nYour order *${o.orderId}* is ready! 🎉\n\nPlease collect it from The Mom's Kitchen.\n\nThank you!\n– Team The Mom's Kitchen`;
+ window.open("https://wa.me/"+number+"?text="+encodeURIComponent(message),"_blank");
+}
+
+
+/* DAILY FOOD UPDATE — personalised WhatsApp links for saved customers */
+let dailySelectedFoods=new Set(),dailySelectedCustomers=new Set(),dailyFoodImageFiles=[];
+function renderDailyFoodUpdate(){
+ if(!$('dailyFoodList'))return;
+ const foodQuery=($('dailyFoodSearch').value||'').trim().toLowerCase();
+ const foodItems=products.filter(p=>p.item&&String(p.category||'').trim().toLowerCase()==='food'&&p.item.toLowerCase().includes(foodQuery));
+ $('dailyFoodList').innerHTML=foodItems.length?foodItems.map((p)=>{
+  const key=p.item.trim();const checked=dailySelectedFoods.has(key)?'checked':'';
+  return `<label class="daily-choice"><input type="checkbox" data-daily-food="${escapeHTML(key)}" ${checked}><span>${escapeHTML(key)}</span></label>`;
+ }).join(''):'<div class="empty">No matching products found. Add items in Products first.</div>';
+ $('dailyFoodCount').textContent=dailySelectedFoods.size+' selected';
+ const customerQuery=($('dailyCustomerSearch').value||'').trim().toLowerCase();
+ const filteredCustomers=customers.filter(c=>c.name.toLowerCase().includes(customerQuery)||c.phone.includes(customerQuery));
+ $('dailyCustomerList').innerHTML=filteredCustomers.length?filteredCustomers.map(c=>{
+  const key=c.customerId||c.phone;const checked=dailySelectedCustomers.has(key)?'checked':'';
+  return `<label class="daily-choice daily-customer-choice"><input type="checkbox" data-daily-customer="${escapeHTML(key)}" ${checked}><span><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone||'No phone')}</small></span></label>`;
+ }).join(''):'<div class="empty">No saved customers found. Sync or add customers first.</div>';
+ $('dailyCustomerCount').textContent=dailySelectedCustomers.size+' selected';
+ renderDailyShareList();
+}
+function makeDailyUpdateMessage(customer){
+ const custom=($('dailyUpdateMessage').value||'').trim();
+ const selectedNames=[...dailySelectedFoods].join(', ');
+ const foodIntro=`Today's available food: *${selectedNames}* at *The Mom's Kitchen*`;
+ return `Hi ${customer.name||'there'} 👋,\n\n${foodIntro}${custom?'\n\n'+custom:''}\n\nWould you like to place an order? Reply to this message and we'll be happy to help.\n\n— Team The Mom's Kitchen`;
+}
+function dailyCustomerLink(customer){
+ const phone=String(customer.phone||'').replace(/\D/g,'');
+ const number=phone.length===10?'91'+phone:phone;
+ return number?'https://wa.me/'+number+'?text='+encodeURIComponent(makeDailyUpdateMessage(customer)):'';
+}
+function renderDailyShareList(){
+ if(!$('dailyShareList'))return;
+ const selected=customers.filter(c=>dailySelectedCustomers.has(c.customerId||c.phone));
+ $('dailyReadyCount').textContent=selected.length;
+ $('dailyPreviewCustomer').textContent=selected.length?'Hi '+(selected[0].name||'Customer')+' 👋':'Hi Customer 👋';
+ const previewCustomer=selected[0]||{name:'Customer',phone:''};
+ $('dailyMessagePreview').textContent=dailySelectedFoods.size?makeDailyUpdateMessage(previewCustomer):"Select food items to build today\'s update.";
+ if(!dailySelectedFoods.size||!selected.length){$('dailyShareList').innerHTML='<div class="empty">Select at least one food item and one customer to generate individual WhatsApp links.</div>';return;}
+ $('dailyShareList').innerHTML=selected.map(c=>{
+  const key=c.customerId||c.phone;const link=dailyCustomerLink(c);
+  return `<div class="daily-share-row"><div><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone||'Phone missing')}</small></div>${link?`<button type="button" class="wa-btn" data-daily-share="${escapeHTML(key)}"><i class="fa-brands fa-whatsapp"></i> Share</button>`:'<span class="small muted">No phone</span>'}</div>`;
+ }).join('');
+}
+$('dailyFoodList').addEventListener('change',event=>{
+ const input=event.target.closest('[data-daily-food]');if(!input)return;
+ const key=input.dataset.dailyFood;if(input.checked)dailySelectedFoods.add(key);else dailySelectedFoods.delete(key);
+ $('dailyFoodCount').textContent=dailySelectedFoods.size+' selected';renderDailyShareList();
+});
+$('dailyCustomerList').addEventListener('change',event=>{
+ const input=event.target.closest('[data-daily-customer]');if(!input)return;
+ const key=input.dataset.dailyCustomer;if(input.checked)dailySelectedCustomers.add(key);else dailySelectedCustomers.delete(key);
+ $('dailyCustomerCount').textContent=dailySelectedCustomers.size+' selected';renderDailyShareList();
+});
+$('dailyAllCustomers').addEventListener('click',()=>{
+ dailySelectedCustomers=new Set(customers.map(c=>c.customerId||c.phone));renderDailyFoodUpdate();
+ if(!customers.length)toast('No saved customers found. Please sync the customer sheet.');
+});
+$('dailyClearCustomers').addEventListener('click',()=>{dailySelectedCustomers.clear();renderDailyFoodUpdate();});
+$('dailyFoodSearch').addEventListener('input',renderDailyFoodUpdate);
+$('dailyCustomerSearch').addEventListener('input',renderDailyFoodUpdate);
+$('dailyUpdateMessage').addEventListener('input',renderDailyShareList);
+$('dailyUpdateDate').addEventListener('change',renderDailyShareList);
+$('dailyRefreshCustomers').addEventListener('click',async()=>{
+ const ok=await loadData(true);if(ok){dailySelectedCustomers.clear();renderDailyFoodUpdate();}
+});
+$('dailyFoodImages').addEventListener('change',event=>{
+ dailyFoodImageFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('image/'));
+ $('dailyImagePreview').innerHTML=dailyFoodImageFiles.map(file=>`<img src="${URL.createObjectURL(file)}" alt="Selected food image" title="${escapeHTML(file.name)}">`).join('');
+});
+$('dailyShareList').addEventListener('click',async event=>{
+ const button=event.target.closest('[data-daily-share]');if(!button)return;
+ const customer=customers.find(c=>(c.customerId||c.phone)===button.dataset.dailyShare);if(!customer)return;
+ if(!customer.phone)return toast('Customer phone number is missing.');
+ const message=makeDailyUpdateMessage(customer);
+ if(dailyFoodImageFiles.length){
+  try{
+   if(navigator.share&&navigator.canShare){
+    const files=dailyFoodImageFiles.map((file,index)=>new File([file],file.name||`food-photo-${index+1}.jpg`,{type:file.type||'image/jpeg'}));
+    const shareData={title:"The Mom's Kitchen – Today's Food",text:message,files};
+    if(navigator.canShare({files})) { await navigator.share(shareData); return; }
+   }
+  }catch(error){if(error&&error.name==='AbortError')return;console.warn('Image sharing unavailable:',error);}
+  toast('This browser cannot attach images through its share menu. Open on Android Chrome or a supported mobile browser to share photos with WhatsApp.');
+  return;
+ }
+ const link=dailyCustomerLink(customer);if(link)window.open(link,'_blank','noopener');
+});
+
+/* PRODUCTS */
+function renderProducts(){
+ const query=($("productSearch").value||"").toLowerCase().trim();
+ const current=$("categoryFilter").value;
+ const categories=[...new Set(products.map(p=>p.category).filter(Boolean))];
+ $("categoryFilter").innerHTML='<option value="all">All Categories</option>'+categories.map(c=>`<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join("");
+ $("categoryFilter").value=categories.includes(current)?current:"all";
+ const category=$("categoryFilter").value;
+ const filtered=products.filter(p=>p.item.toLowerCase().includes(query)&&(category==="all"||p.category===category));
+ $("productCount").textContent=products.length+" PRODUCTS";
+ $("productGrid").innerHTML=filtered.map(p=>`<div class="card product-card"><div class="category">${escapeHTML(p.category)}</div><h3>${escapeHTML(p.item)}</h3><strong>${money(p.price)}</strong></div>`).join("");
+ $("productsEmpty").style.display=filtered.length?"none":"block";
+}
+$("productSearch").addEventListener("input",renderProducts);
+$("categoryFilter").addEventListener("change",renderProducts);
+
+/* DATE-WISE REPORTS */
+function setReportRange(preset){
+ const today=todayString();
+ if(preset==="today"){reportStart=today;reportEnd=today;}
+ else if(preset==="yesterday"){reportStart=shiftDateKey(today,-1);reportEnd=reportStart;}
+ else if(preset==="month"){reportStart=today.slice(0,8)+"01";reportEnd=today;}
+ else if(preset==="all"){reportStart="";reportEnd="";}
+ $("reportStartDate").value=reportStart;$("reportEndDate").value=reportEnd;renderReports();
+}
+function renderReports(){
+ if(!$("reportPreset"))return;
+ const filtered=orders.filter(o=>{const key=orderDateKey(o);return (!reportStart||key>=reportStart)&&(!reportEnd||key<=reportEnd);});
+ const paid=filtered.filter(o=>o.paymentStatus.toLowerCase()==="paid"),due=filtered.filter(o=>o.paymentStatus.toLowerCase()!=="paid");
+ $("reportSales").textContent=money(filtered.reduce((s,o)=>s+o.total,0));
+ $("reportPaid").textContent=money(paid.reduce((s,o)=>s+o.total,0));$("reportDue").textContent=money(due.reduce((s,o)=>s+o.total,0));
+ $("reportPaidCount").textContent=paid.length;$("reportDueCount").textContent=due.length;$("reportOrderCount").textContent=filtered.length;
+ $("reportPeriodNote").textContent=reportStart?(reportStart===reportEnd?reportStart:reportStart+" to "+reportEnd):"All loaded dates";
+}
+$("reportPreset").addEventListener("change",()=>{
+ const p=$("reportPreset").value;
+ if(p==="custom"){reportStart=$("reportStartDate").value||todayString();reportEnd=$("reportEndDate").value||todayString();$("reportStartDate").value=reportStart;$("reportEndDate").value=reportEnd;renderReports();}
+ else setReportRange(p);
+});
+$("reportStartDate").addEventListener("change",()=>{reportStart=$("reportStartDate").value;$("reportPreset").value="custom";if(reportEnd&&reportStart>reportEnd){reportEnd=reportStart;$("reportEndDate").value=reportEnd;}renderReports();});
+$("reportEndDate").addEventListener("change",()=>{reportEnd=$("reportEndDate").value;$("reportPreset").value="custom";if(reportStart&&reportEnd<reportStart){reportStart=reportEnd;$("reportStartDate").value=reportStart;}renderReports();});
+$("refreshBtn").addEventListener("click",()=>loadData(true));
+
+/* QUICK ACTIONS — one card visible; swipe or tap dots to move */
+(function initQuickActionSlider(){
+ const track=document.querySelector(".quick-actions");
+ const dotsWrap=document.getElementById("quickActionDots");
+ if(!track||!dotsWrap)return;
+ const cards=[...track.querySelectorAll(".quick-action")];
+ if(!cards.length)return;
+ dotsWrap.innerHTML=cards.map((_,i)=>`<button type="button" class="quick-action-dot${i===0?" active":""}" aria-label="Show Quick Action ${i+1}" aria-current="${i===0?"true":"false"}"></button>`).join("");
+ const dots=[...dotsWrap.querySelectorAll(".quick-action-dot")];
+ let active=0,scrollTimer;
+ function setActive(index){
+  active=Math.max(0,Math.min(cards.length-1,index));
+  dots.forEach((dot,i)=>{dot.classList.toggle("active",i===active);dot.setAttribute("aria-current",i===active?"true":"false");});
+ }
+ function goTo(index){
+  const next=Math.max(0,Math.min(cards.length-1,index));
+  track.scrollTo({left:next*track.clientWidth,behavior:"smooth"});
+  setActive(next);
+ }
+ dots.forEach((dot,i)=>dot.addEventListener("click",()=>goTo(i)));
+ track.addEventListener("scroll",()=>{
+  clearTimeout(scrollTimer);
+  scrollTimer=setTimeout(()=>{
+   const nearest=Math.round(track.scrollLeft/Math.max(1,track.clientWidth));
+   setActive(nearest);
+  },60);
+ },{passive:true});
+ window.addEventListener("resize",()=>goTo(active));
+})();
+
+/* RECIPE COSTING + PURCHASE LEDGER + CAMPAIGN DRAFTS (browser-local persistence) */
+const COST_KEY='tmk_costing_v1', CAMPAIGN_KEY='tmk_campaigns_v1';
+let costingData=(()=>{try{return JSON.parse(localStorage.getItem(COST_KEY))||{ingredients:{},purchases:[],recipes:{}}}catch(e){return {ingredients:{},purchases:[],recipes:{}}}})();
+let campaignDrafts=(()=>{try{return JSON.parse(localStorage.getItem(CAMPAIGN_KEY))||[]}catch(e){return []}})();
+let campaignPrepared=[];
+function persistCosting(){localStorage.setItem(COST_KEY,JSON.stringify(costingData));}
+function persistCampaigns(){localStorage.setItem(CAMPAIGN_KEY,JSON.stringify(campaignDrafts));}
+function unitRate(amount,qty){return qty>0?amount/qty:0;}
+function renderCosting(){
+ if(!$('ingredientTableBody'))return;
+ const names=Object.keys(costingData.ingredients).sort((a,b)=>a.localeCompare(b));
+ $('ingredientCount').textContent=names.length;$('purchaseCount').textContent=costingData.purchases.length;$('recipeCount').textContent=Object.keys(costingData.recipes).length;
+ $('ingredientTableBody').innerHTML=names.map(n=>{const x=costingData.ingredients[n];return `<tr><td><strong>${escapeHTML(n)}</strong></td><td>${escapeHTML(x.supplier||'—')}</td><td>${escapeHTML(x.date||'—')}</td><td>${Number(x.qty||0)} ${escapeHTML(x.unit||'')}</td><td>${money(x.rate)} / ${escapeHTML(x.unit||'unit')}</td></tr>`}).join('');
+ $('ingredientEmpty').style.display=names.length?'none':'block';
+ const foodProducts=products.filter(p=>p.item);
+ const selected=$('recipeProduct').value;
+ $('recipeProduct').innerHTML='<option value="">Select product</option>'+foodProducts.map(p=>`<option value="${escapeHTML(p.item)}">${escapeHTML(p.item)}</option>`).join('');
+ if(foodProducts.some(p=>p.item===selected))$('recipeProduct').value=selected;
+ const body=Object.entries(costingData.recipes).map(([name,r])=>{const ingredientCost=(r.lines||[]).reduce((sum,line)=>sum+Number(line.qty||0)*Number(costingData.ingredients[line.name]?.rate||0),0);const total=ingredientCost+Number(r.otherCost||0);const profit=Number(r.sellingPrice||0)-total;const margin=Number(r.sellingPrice)>0?profit/Number(r.sellingPrice)*100:0;return `<tr><td><strong>${escapeHTML(name)}</strong></td><td>${money(r.sellingPrice)}</td><td>${money(ingredientCost)}</td><td>${money(r.otherCost)}</td><td>${money(total)}</td><td style="color:${profit>=0?'#16834a':'#c0392b'}"><strong>${money(profit)}</strong></td><td>${margin.toFixed(1)}%</td></tr>`}).join('');
+ $('profitTableBody').innerHTML=body;$('profitEmpty').style.display=body?'none':'block';
+}
+function renderProfitability(){
+ const body=Object.entries(costingData.recipes).map(([name,r])=>{const ingredientCost=(r.lines||[]).reduce((sum,line)=>sum+Number(line.qty||0)*Number(costingData.ingredients[line.name]?.rate||0),0);const total=ingredientCost+Number(r.otherCost||0);const profit=Number(r.sellingPrice||0)-total;const margin=Number(r.sellingPrice)>0?profit/Number(r.sellingPrice)*100:0;return `<tr><td><strong>${escapeHTML(name)}</strong></td><td>${money(r.sellingPrice)}</td><td>${money(ingredientCost)}</td><td>${money(r.otherCost)}</td><td>${money(total)}</td><td style="color:${profit>=0?'#16834a':'#c0392b'}"><strong>${money(profit)}</strong></td><td>${margin.toFixed(1)}%</td></tr>`}).join('');
+ $('profitabilityTableBody').innerHTML=body;$('profitabilityEmpty').style.display=body?'none':'block';
+}
+$('exportProfitabilityBtn').addEventListener('click',()=>{const rows=[['Product','Selling Price','Ingredient Cost','Other Cost','Total Cost','Profit per Unit','Margin %']];Object.entries(costingData.recipes).forEach(([name,r])=>{const ic=r.lines.reduce((sum,line)=>sum+line.qty*(costingData.ingredients[line.name]?.rate||0),0),tc=ic+r.otherCost,profit=r.sellingPrice-tc;rows.push([name,r.sellingPrice,ic,r.otherCost,tc,profit,r.sellingPrice?profit/r.sellingPrice*100:0])});const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='TMK_Product_Profitability.csv';a.click();URL.revokeObjectURL(a.href);});
+function addRecipeLine(name='',qty=''){const wrap=$('recipeLines');const row=document.createElement('div');row.className='form-grid recipe-line';row.style.cssText='grid-template-columns:minmax(150px,2fr) minmax(100px,1fr) auto;align-items:end;margin:8px 0';const opts=Object.keys(costingData.ingredients).sort().map(n=>`<option value="${escapeHTML(n)}" ${n===name?'selected':''}>${escapeHTML(n)} (${escapeHTML(costingData.ingredients[n].unit)})</option>`).join('');row.innerHTML=`<div class="field"><label>Ingredient</label><select class="recipe-line-name"><option value="">Select ingredient</option>${opts}</select></div><div class="field"><label>Quantity per product</label><input class="recipe-line-qty" type="number" min="0" step="any" value="${escapeHTML(qty)}" placeholder="Qty"></div><button type="button" class="btn btn-light recipe-remove" aria-label="Remove ingredient"><i class="fa-solid fa-trash"></i></button>`;wrap.appendChild(row);row.querySelector('.recipe-remove').addEventListener('click',()=>{row.remove();updateRecipePreview()});row.addEventListener('input',updateRecipePreview);row.addEventListener('change',updateRecipePreview);}
+function updateRecipePreview(){let total=Number($('recipeOtherCost').value||0);document.querySelectorAll('.recipe-line').forEach(row=>{const name=row.querySelector('.recipe-line-name').value,qty=Number(row.querySelector('.recipe-line-qty').value||0);total+=qty*Number(costingData.ingredients[name]?.rate||0)});$('recipeCostPreview').textContent=money(total);}
+$('purchaseQty').addEventListener('input',updatePurchasePreview);$('purchaseAmount').addEventListener('input',updatePurchasePreview);
+function updatePurchasePreview(){const q=Number($('purchaseQty').value||0),a=Number($('purchaseAmount').value||0);$('purchaseRatePreview').value=q>0?money(a/q)+' / '+$('purchaseUnit').value:'—';}
+$('savePurchaseBtn').addEventListener('click',()=>{const name=$('purchaseIngredient').value.trim(),supplier=$('purchaseSupplier').value.trim(),qty=Number($('purchaseQty').value),amount=Number($('purchaseAmount').value),unit=$('purchaseUnit').value;if(!name||!(qty>0)||!(amount>=0))return toast('Enter ingredient, valid quantity and purchase amount.');const date=$('purchaseDate').value||todayString(),rate=unitRate(amount,qty);costingData.purchases.unshift({name,supplier,invoice:$('purchaseInvoice').value.trim(),qty,unit,amount,rate,date,createdAt:new Date().toISOString()});costingData.ingredients[name]={supplier,qty,unit,rate,date,amount};persistCosting();['purchaseIngredient','purchaseSupplier','purchaseInvoice','purchaseQty','purchaseAmount'].forEach(id=>$(id).value='');updatePurchasePreview();renderCosting();toast('Purchase saved. Latest ingredient rate updated.');});
+$('addRecipeLineBtn').addEventListener('click',()=>{if(!Object.keys(costingData.ingredients).length)return toast('Record an ingredient purchase first.');addRecipeLine();});
+$('recipeOtherCost').addEventListener('input',updateRecipePreview);$('recipeProduct').addEventListener('change',()=>{const r=costingData.recipes[$('recipeProduct').value];$('recipeSellingPrice').value=r?.sellingPrice??(products.find(p=>p.item===$('recipeProduct').value)?.price||'');$('recipeOtherCost').value=r?.otherCost??0;$('recipeLines').innerHTML='';(r?.lines||[]).forEach(l=>addRecipeLine(l.name,l.qty));if(!r?.lines?.length)addRecipeLine();updateRecipePreview();});
+$('saveRecipeBtn').addEventListener('click',()=>{const name=$('recipeProduct').value,price=Number($('recipeSellingPrice').value),other=Number($('recipeOtherCost').value||0),lines=[...document.querySelectorAll('.recipe-line')].map(row=>({name:row.querySelector('.recipe-line-name').value,qty:Number(row.querySelector('.recipe-line-qty').value||0)})).filter(x=>x.name&&x.qty>0);if(!name)return toast('Select a product.');if(!(price>0))return toast('Enter a valid selling price.');if(!lines.length)return toast('Add at least one recipe ingredient.');const missing=lines.find(x=>!costingData.ingredients[x.name]);if(missing)return toast('Purchase rate missing for '+missing.name+'.');costingData.recipes[name]={sellingPrice:price,otherCost:other,lines,updatedAt:new Date().toISOString()};persistCosting();renderCosting();renderProfitability();toast('Recipe saved and profit margin calculated.');});
+$('exportCostingBtn').addEventListener('click',()=>{const rows=[['Product','Selling Price','Ingredient Cost','Other Cost','Total Cost','Profit per Unit','Margin %']];Object.entries(costingData.recipes).forEach(([name,r])=>{const ic=r.lines.reduce((s,l)=>s+l.qty*(costingData.ingredients[l.name]?.rate||0),0),tc=ic+r.otherCost,profit=r.sellingPrice-tc;rows.push([name,r.sellingPrice,ic,r.otherCost,tc,profit,r.sellingPrice?profit/r.sellingPrice*100:0])});const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='TMK_Product_Costing.csv';a.click();URL.revokeObjectURL(a.href);});
+function renderCampaignHistory(){if(!$('campaignHistory'))return;$('campaignHistory').innerHTML=campaignDrafts.length?campaignDrafts.map((c,i)=>`<div class="daily-share-row"><div><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.date)} · ${c.count} recipients</small></div><button class="btn btn-light" data-campaign-load="${i}">Load Draft</button></div>`).join(''):'<div class="empty">No saved campaign drafts.</div>';}
+$('saveCampaignDraftBtn').addEventListener('click',()=>{const name=$('campaignName').value.trim()||'Untitled Campaign',message=$('campaignMessage').value.trim();if(!message)return toast('Enter a campaign message first.');campaignDrafts.unshift({name,message,audience:$('campaignAudience').value,date:new Date().toLocaleString('en-IN'),count:campaignPrepared.length});persistCampaigns();renderCampaignHistory();toast('Campaign draft saved on this browser.');});
+$('campaignHistory').addEventListener('click',event=>{const b=event.target.closest('[data-campaign-load]');if(!b)return;const c=campaignDrafts[Number(b.dataset.campaignLoad)];if(!c)return;$('campaignName').value=c.name;$('campaignMessage').value=c.message;$('campaignAudience').value=c.audience;toast('Draft loaded.');});
+$('prepareCampaignBtn').addEventListener('click',()=>{const message=$('campaignMessage').value.trim();if(!message)return toast('Enter a campaign message.');const audience=$('campaignAudience').value;campaignPrepared=customers.filter(c=>c.phone&&(audience!=='withPhone'||c.phone));$('campaignRecipientCount').textContent=campaignPrepared.length+' recipients';if(!campaignPrepared.length){$('campaignRecipients').innerHTML='<div class="empty">No customers with phone numbers found. Sync customers first.</div>';return;}const image=$('campaignImage').files?.[0];$('campaignRecipients').innerHTML=campaignPrepared.map((c,i)=>{const phone=String(c.phone).replace(/\D/g,'');const number=phone.length===10?'91'+phone:phone;const text=message.replace(/\{name\}/gi,c.name||'there');return `<div class="daily-share-row"><div><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone)}</small></div><a class="wa-btn" href="https://wa.me/${number}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Open WhatsApp</a></div>`}).join('');if(image)toast('Messages prepared. Image attachment is not included in wa.me links; use the mobile share sheet to attach it.');else toast('Personalised WhatsApp messages prepared. Each message must be reviewed and sent manually.');});
+renderCampaignHistory();
+
+/* START */
+$("todayDate").textContent=new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+dashboardSelectedDate=todayString();if($("purchaseDate"))$("purchaseDate").value=todayString();if($("dailyUpdateDate"))$("dailyUpdateDate").value=todayString();reportStart=todayString().slice(0,8)+"01";reportEnd=todayString();
+$("reportPreset").value="month";$("reportStartDate").value=reportStart;$("reportEndDate").value=reportEnd;
+renderCart();
+renderCosting();renderProfitability();
+loadData(false).then(()=>{renderCosting();renderProfitability();startAutoRefresh();});
+</script>
+</body>
+</html>
