@@ -1222,10 +1222,10 @@ html, body { min-height:100%; }
  <div class="card panel"><div class="panel-head"><h3>Create Campaign</h3><span>Bulk automation requires official WhatsApp Business Platform access</span></div>
   <div class="form-grid"><div class="field"><label>Campaign Name</label><input id="campaignName" placeholder="e.g. Weekend Special"></div><div class="field"><label>Audience</label><select id="campaignAudience"><option value="all">All Customers</option><option value="withPhone">Customers with phone numbers</option></select></div></div>
   <div class="field" style="margin-top:12px"><label>Message</label><textarea id="campaignMessage" rows="5" placeholder="Hi {name}, we have something special for you today..."></textarea><small class="muted">Use {name} to personalise the customer's name.</small></div>
-  <div class="field" style="margin-top:12px"><label>Campaign Images (attach photos)</label><input id="campaignImages" type="file" accept="image/*" multiple><small class="muted">Select one or more photos. For each customer, tap Share on WhatsApp and choose WhatsApp from the mobile share menu. Message and photos will be shared together on supported browsers.</small><div id="campaignImagePreview" class="daily-image-preview"></div></div>
+  <div class="field" style="margin-top:12px"><label>Campaign Images (attach photos)</label><input id="campaignImages" type="file" accept="image/*" multiple><small class="muted">Select one or more photos for reference. WhatsApp chat will open directly for each customer with their personalised message. Attach the selected photos manually inside WhatsApp.</small><div id="campaignImagePreview" class="daily-image-preview"></div></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="prepareCampaignBtn"><i class="fa-brands fa-whatsapp"></i> Prepare Customer Messages</button><button class="btn btn-light" id="saveCampaignDraftBtn">Save Draft</button></div>
  </div>
- <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Recipients</h3><span id="campaignRecipientCount">0 recipients</span></div><div class="daily-share-note">Like Daily Food Update, each customer gets a personalised message with the selected photos through the mobile share sheet. Choose WhatsApp to send. Review and send each message manually.</div><div id="campaignRecipients" style="margin-top:12px"><div class="empty">Prepare a campaign to generate personalised messages.</div></div></div>
+ <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Recipients</h3><span id="campaignRecipientCount">0 recipients</span></div><div class="daily-share-note">Each customer's WhatsApp chat opens directly with their personalised message pre-filled. If you selected photos above, attach them manually in the opened WhatsApp chat, then send.</div><div id="campaignRecipients" style="margin-top:12px"><div class="empty">Prepare a campaign to generate personalised messages.</div></div></div>
  <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Draft History</h3><span>Saved on this browser</span></div><div id="campaignHistory"></div></div>
  <div class="card panel" style="margin-top:18px"><h3>What is needed for true bulk automation?</h3><p class="section-desc">Official WhatsApp Business Platform / Cloud API, a verified business setup, phone number ID, access token, approved message templates where required, and customer opt-in records. Once connected, this module can be upgraded for scheduled sending, delivery status and campaign analytics.</p></div>
 </section>
@@ -2410,25 +2410,20 @@ $('prepareCampaignBtn').addEventListener('click',()=>{
  const audience=$('campaignAudience').value;campaignPrepared=customers.filter(c=>c.phone&&(audience!=='withPhone'||c.phone));
  $('campaignRecipientCount').textContent=campaignPrepared.length+' recipients';
  if(!campaignPrepared.length){$('campaignRecipients').innerHTML='<div class="empty">No customers with phone numbers found. Sync customers first.</div>';return;}
- $('campaignRecipients').innerHTML=campaignPrepared.map((c,i)=>`<div class="daily-share-row"><div><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone)}</small></div><button type="button" class="wa-btn" data-campaign-share="${i}">${campaignImageFiles.length?'Share Message + Images':'Open WhatsApp'}</button></div>`).join('');
- toast(campaignImageFiles.length?'Campaign ready. Tap Share Message + Images for each customer and select WhatsApp.':'Personalised WhatsApp messages prepared. Each message must be reviewed and sent manually.');
+ $('campaignRecipients').innerHTML=campaignPrepared.map((c,i)=>`<div class="daily-share-row"><div><strong>${escapeHTML(c.name||'Customer')}</strong><small>${escapeHTML(c.phone)}</small></div><button type="button" class="wa-btn" data-campaign-share="${i}">Open WhatsApp</button></div>`).join('');
+ toast('Personalised WhatsApp chats are ready. Tap Open WhatsApp for each customer; attach selected photos manually in the chat, then send.');
 });
-$('campaignRecipients').addEventListener('click',async event=>{
+$('campaignRecipients').addEventListener('click',event=>{
  const button=event.target.closest('[data-campaign-share]');if(!button)return;
  const customer=campaignPrepared[Number(button.dataset.campaignShare)];if(!customer)return;
  const message=$('campaignMessage').value.trim().replace(/\{name\}/gi,customer.name||'there');
- if(campaignImageFiles.length){
-  try{
-   if(navigator.share&&navigator.canShare){
-    const files=campaignImageFiles.map((file,index)=>new File([file],file.name||`campaign-photo-${index+1}.jpg`,{type:file.type||'image/jpeg'}));
-    const shareData={title:$('campaignName').value.trim()||"The Mom's Kitchen",text:message,files};
-    if(navigator.canShare({files})){await navigator.share(shareData);return;}
-   }
-  }catch(error){if(error&&error.name==='AbortError')return;console.warn('Campaign image sharing unavailable:',error);}
-  toast('This browser cannot attach images through its share menu. Open this POS on Android Chrome or another supported mobile browser.');return;
- }
- const phone=String(customer.phone).replace(/\D/g,'');const number=phone.length===10?'91'+phone:phone;
- window.open(`https://wa.me/${number}?text=${encodeURIComponent(message)}`,'_blank','noopener');
+ const phone=String(customer.phone||'').replace(/\D/g,'');
+ const number=phone.length===10?'91'+phone:phone;
+ if(!number)return toast('This customer does not have a valid phone number.');
+ // Match Daily Food Update: open the exact customer's WhatsApp chat with text pre-filled.
+ // Selected campaign photos remain available in the preview; attach them manually in WhatsApp.
+ const whatsappUrl=`https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+ window.open(whatsappUrl,'_blank');
 });
 renderCampaignHistory();
 
