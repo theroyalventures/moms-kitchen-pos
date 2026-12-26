@@ -837,11 +837,13 @@ tbody tr:hover {
 #page-daily-update .daily-message-card .empty{color:#C0CAD8!important}
 
 
-#page-daily-update #dailyFoodImages{display:block;width:100%;margin-top:7px;padding:10px;background:#202D43!important;color:#fff!important;border:1px solid #52627A!important;border-radius:9px}
+#page-daily-update #dailyFoodImages,#page-campaigns #campaignImages{display:block;position:relative;z-index:2;pointer-events:auto;cursor:pointer;width:100%;min-height:48px;margin-top:7px;padding:10px;background:#202D43!important;color:#fff!important;border:1px solid #8A9AB2!important;border-radius:9px;font-size:12px}
+#page-daily-update #dailyFoodImages::file-selector-button,#page-campaigns #campaignImages::file-selector-button{cursor:pointer;margin-right:10px;padding:9px 12px;border:0;border-radius:7px;background:#FECD50;color:#171521;font-weight:800}
+#page-campaigns #campaignImages{background:#17243B!important}
 #page-daily-update .daily-image-help{display:block;color:#C0CAD8!important;font-size:10px;line-height:1.5;margin-top:7px}
 #page-daily-update .daily-image-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
 #page-daily-update .daily-image-preview img{width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid #52627A}
-#page-campaigns .daily-image-preview{display:flex;flex-wrap:nowrap;gap:8px;max-width:100%;height:112px;max-height:112px;overflow-x:auto;overflow-y:hidden;padding:6px;background:#17243B;border:1px solid #3B4961;border-radius:10px}
+#page-campaigns .daily-image-preview{display:flex;flex-wrap:nowrap;gap:8px;width:100%;max-width:100%;height:112px;max-height:112px;overflow-x:auto;overflow-y:hidden;padding:6px;background:#17243B;border:1px solid #3B4961;border-radius:10px;pointer-events:auto}
 #page-campaigns .daily-image-preview:empty{display:none}
 #page-campaigns .daily-image-preview img{width:82px;height:82px;flex:0 0 82px;object-fit:cover;border-radius:8px;border:1px solid #52627A}
 
@@ -1148,7 +1150,7 @@ html, body { min-height:100%; }
   <div class="card daily-message-card">
    <div class="daily-step"><span>3</span><div><strong>Preview & Share</strong><small>Each customer gets a separate WhatsApp link with their own name.</small></div></div>
    <div class="field"><label>Update Date</label><input type="date" id="dailyUpdateDate"></div>
-   <div class="field" style="margin-top:14px"><label>Food Images (attach photos)</label><input type="file" id="dailyFoodImages" accept="image/*" multiple><small class="daily-image-help">Select photos of today's available food. The same photos will be attached when sharing with each customer.</small><div id="dailyImagePreview" class="daily-image-preview"></div></div>
+   <div class="field" style="margin-top:14px"><label>Food Images (attach photos)</label><input type="file" id="dailyFoodImages" accept="image/*,.jpg,.jpeg,.png,.webp,.heic" multiple aria-label="Choose daily food photos"><small class="daily-image-help">Select photos of today's available food. The same photos will be attached when sharing with each customer.</small><div id="dailyImagePreview" class="daily-image-preview"></div></div>
    <div class="field" style="margin-top:14px"><label>Message (you can edit this)</label><textarea id="dailyUpdateMessage" rows="7" placeholder="Add a short note for customers..."></textarea></div>
    <div class="daily-preview"><div class="daily-preview-head"><strong>MESSAGE PREVIEW</strong><span id="dailyPreviewCustomer">Hi Customer 👋</span></div><div id="dailyMessagePreview">Select food items to build today's update.</div></div>
    <div class="daily-share-note"><i class="fa-solid fa-circle-info"></i> Share opens WhatsApp with a ready-to-send message. You can review and send it manually to each customer.</div>
@@ -1225,7 +1227,7 @@ html, body { min-height:100%; }
  <div class="card panel"><div class="panel-head"><h3>Create Campaign</h3><span>The Mom's Kitchen</span></div>
   <div class="form-grid"><div class="field"><label>Campaign Name</label><input id="campaignName" placeholder="e.g. Weekend Special"></div><div class="field"><label>Audience</label><select id="campaignAudience"><option value="all">All Customers</option><option value="withPhone">Customers with phone numbers</option></select></div></div>
   <div class="field" style="margin-top:12px"><label>Message</label><textarea id="campaignMessage" rows="5" placeholder="Hi {name}, we have something special for you today..."></textarea><small class="muted">Use {name} to personalise the customer's name.</small></div>
-  <div class="field" style="margin-top:12px"><label>Campaign Images (attach photos)</label><input id="campaignImages" type="file" accept="image/*" multiple><small class="muted">Select photos to preview here. Open each customer's WhatsApp chat and attach the photos manually before sending.</small><div id="campaignImagePreview" class="daily-image-preview"></div></div>
+  <div class="field" style="margin-top:12px"><label>Campaign Images (attach photos)</label><input id="campaignImages" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic" multiple aria-label="Choose campaign photos"><small class="muted">Select photos to preview here. Open each customer's WhatsApp chat and attach the photos manually before sending.</small><div id="campaignImagePreview" class="daily-image-preview"></div></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" id="prepareCampaignBtn"><i class="fa-brands fa-whatsapp"></i> Prepare Customer Messages</button><button class="btn btn-light" id="saveCampaignDraftBtn">Save Draft</button></div>
  </div>
  <div class="card panel" style="margin-top:18px"><div class="panel-head"><h3>Campaign Recipients</h3><span id="campaignRecipientCount">0 recipients</span></div><div class="daily-share-note">Each customer's WhatsApp chat opens directly with their personalised message pre-filled. WhatsApp does not allow a click-to-chat link to attach images automatically; attach the previewed photos manually in the chat before sending.</div><div id="campaignRecipients" style="margin-top:12px"><div class="empty">Prepare a campaign to generate personalised messages.</div></div></div>
@@ -2223,7 +2225,7 @@ function renderDailyFoodUpdate(){
 function makeDailyUpdateMessage(customer){
  const custom=($('dailyUpdateMessage').value||'').trim();
  const selectedNames=[...dailySelectedFoods].join(', ');
- const foodIntro=`Today's available *${selectedNames}* at *The Mom's Kitchen*`;
+ const foodIntro=`Today's available: *${selectedNames}* at *The Mom's Kitchen*`;
  return `Hi ${customer.name||'there'} 👋,\n\n${foodIntro}${custom?'\n\n'+custom:''}\n\nWould you like to place an order? Reply to this message and we'll be happy to help.\n\n— Team The Mom's Kitchen`;
 }
 function normalizeWhatsAppNumber(value){
@@ -2276,8 +2278,11 @@ $('dailyRefreshCustomers').addEventListener('click',async()=>{
  const ok=await loadData(true);if(ok){dailySelectedCustomers.clear();renderDailyFoodUpdate();}
 });
 $('dailyFoodImages').addEventListener('change',event=>{
- dailyFoodImageFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('image/'));
+ const files=Array.from(event.currentTarget.files||[]);
+ dailyFoodImageFiles=files.filter(file=>file.type.startsWith('image/')||/\\.(jpe?g|png|webp|gif|heic)$/i.test(file.name));
  $('dailyImagePreview').innerHTML=dailyFoodImageFiles.map(file=>`<img src="${URL.createObjectURL(file)}" alt="Selected food image" title="${escapeHTML(file.name)}">`).join('');
+ if(files.length&&!dailyFoodImageFiles.length)toast('Please choose JPG, PNG, WEBP, GIF or HEIC image files.');
+ else if(dailyFoodImageFiles.length)toast(dailyFoodImageFiles.length+' food photo(s) selected.');
 });
 $('dailyShareList').addEventListener('click',event=>{
  const button=event.target.closest('[data-daily-share]');if(!button)return;
@@ -2421,8 +2426,11 @@ $('campaignHistory').addEventListener('click',async event=>{
  $('campaignName').value=c.name;$('campaignMessage').value=c.message;$('campaignAudience').value=c.audience;toast('Draft loaded.');
 });
 $('campaignImages').addEventListener('change',event=>{
- campaignImageFiles=Array.from(event.target.files||[]).filter(file=>file.type.startsWith('image/'));
+ const files=Array.from(event.currentTarget.files||[]);
+ campaignImageFiles=files.filter(file=>file.type.startsWith('image/')||/\\.(jpe?g|png|webp|gif|heic)$/i.test(file.name));
  $('campaignImagePreview').innerHTML=campaignImageFiles.map(file=>`<img src="${URL.createObjectURL(file)}" alt="Campaign image" title="${escapeHTML(file.name)}">`).join('');
+ if(files.length&&!campaignImageFiles.length)toast('Please choose JPG, PNG, WEBP, GIF or HEIC image files.');
+ else if(campaignImageFiles.length)toast(campaignImageFiles.length+' campaign photo(s) selected.');
 });
 $('prepareCampaignBtn').addEventListener('click',()=>{
  const message=$('campaignMessage').value.trim();if(!message)return toast('Enter a campaign message.');
