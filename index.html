@@ -2223,7 +2223,7 @@ function renderDailyFoodUpdate(){
 function makeDailyUpdateMessage(customer){
  const custom=($('dailyUpdateMessage').value||'').trim();
  const selectedNames=[...dailySelectedFoods].join(', ');
- const foodIntro=`Today's available food: *${selectedNames}* at *The Mom's Kitchen*`;
+ const foodIntro=`Today's available *${selectedNames}* at *The Mom's Kitchen*`;
  return `Hi ${customer.name||'there'} 👋,\n\n${foodIntro}${custom?'\n\n'+custom:''}\n\nWould you like to place an order? Reply to this message and we'll be happy to help.\n\n— Team The Mom's Kitchen`;
 }
 function normalizeWhatsAppNumber(value){
